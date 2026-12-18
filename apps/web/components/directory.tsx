@@ -3,7 +3,9 @@
 import { ArrowRight, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { allRoles, api, canManage, date, roleInfo, type Department, type Invitation, type Member, type Page, type Role } from './data';
+import Link from 'next/link';
 import { Heading } from './overview';
+import { workspacePath } from './routes';
 import { Avatar, Button, Empty, ErrorBox, Field, Modal, Pagination, RoleField, RoleTags, Skeleton, SortHeading, markDialogTrigger } from './ui';
 
 type Entry = Department | Invitation | Member;
@@ -37,7 +39,7 @@ export function Directory({ base, route, roles }: { base: string; route: string;
 
   useEffect(() => {
     if (!invitations || !manager || new URLSearchParams(location.search).get('new') !== '1') return;
-    history.replaceState(null, '', '/invitations');
+    history.replaceState(null, '', workspacePath('invitations'));
     setEditor({ kind: 'save' });
   }, [invitations, manager]);
 
@@ -72,7 +74,7 @@ export function Directory({ base, route, roles }: { base: string; route: string;
 
   return <>
     <Heading title={title} detail={detail}>
-      {manager && (employees ? <a className="button button-primary" href="/invitations?new=1"><Plus size={16} /> Invite employee</a> :
+      {manager && (employees ? <Link className="button button-primary" href={workspacePath('invitations') + '?new=1'}><Plus size={16} /> Invite employee</Link> :
         <Button variant="primary" onClick={event => open(event, 'save')}><Plus size={16} />{invitations ? 'Invite employee' : 'New department'}</Button>)}
     </Heading>
     {notice && <p className="success directory-notice" role="status">{notice}</p>}

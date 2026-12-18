@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { Brand } from './brand';
 import { useRouter } from 'next/navigation';
 import { ArrowDownUp, ArrowLeftRight, ArrowRight, Building2, ChevronRight, CircleHelp, Command, LayoutDashboard, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, UserRound, Users, Workflow, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, canManage, roleInfo, type Session } from './data';
 import { AuthView, ThemeButton } from './auth-view';
-import { Avatar, Brand, Button, ErrorBox, Field, Modal, Skeleton, markDialogTrigger } from './ui';
+import { Avatar, Button, ErrorBox, Field, Modal, Skeleton, markDialogTrigger } from './ui';
 import { Dashboard, Preferences, Roles } from './overview';
 import { Directory } from './directory';
+import { workspaceHome, workspacePath } from './routes';
 
 const authRoutes = ['login', 'register', 'forgot', 'reset', 'verify'];
 const navigation = [
@@ -20,7 +22,7 @@ const navigation = [
   { route: 'settings', title: 'Organization settings', icon: Settings, group: 'Settings', manage: true },
   { route: 'profile', title: 'My profile', icon: UserRound, group: 'Settings' }
 ];
-const href = (route: string) => route === 'dashboard' ? '/' : '/' + route;
+
 
 export function Application({ route }: { route: string }) {
   const router = useRouter();
@@ -65,9 +67,9 @@ export function Application({ route }: { route: string }) {
 
   useEffect(() => {
     if (auth || route === 'invite' || session === undefined) return;
-    if (!session) router.replace('/login');
+    if (!session) router.replace('/login?next=' + encodeURIComponent(location.pathname + location.search));
     else if (!session.user.verifiedAt) router.replace('/verify?email=' + encodeURIComponent(session.user.email));
-    else if (!session.activeOrganizationId && route !== 'onboarding') router.replace('/onboarding');
+    else if (!session.activeOrganizationId && route !== 'onboarding') router.replace(workspacePath('onboarding'));
   }, [auth, route, router, session]);
 
   const workspace = session?.organizations.find(item => item.organization.id === session.activeOrganizationId);
@@ -116,7 +118,7 @@ export function Application({ route }: { route: string }) {
       await refresh();
       setOverlay(undefined);
       setMobileOpen(false);
-      router.push('/');
+      router.push(workspaceHome);
     } catch (failure) { setOverlayError((failure as Error).message); }
     finally { setSwitching(false); }
   }
@@ -124,7 +126,6 @@ export function Application({ route }: { route: string }) {
   async function logout() {
     try {
       await api('/auth/logout', 'POST');
-      setSession(null);
       router.replace('/login');
     } catch (failure) { setError((failure as Error).message); }
   }
@@ -145,7 +146,7 @@ export function Application({ route }: { route: string }) {
   return <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
     {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" tabIndex={-1} onClick={closeMobileMenu} />}
     <aside className={'sidebar' + (mobileOpen ? ' mobile-open' : '')} aria-label="Workspace sidebar" role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined}>
-      <div className="sidebar-top"><Link href="/" onClick={() => setMobileOpen(false)} aria-label="OpsFlow overview"><Brand /></Link><Button variant="ghost" className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
+      <div className="sidebar-top"><Link href={workspaceHome} onClick={() => setMobileOpen(false)} aria-label="OpsFlow overview"><Brand /></Link><Button variant="ghost" className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
         localStorage.setItem('opsflow-sidebar', collapsed ? 'expanded' : 'collapsed'); setCollapsed(!collapsed);
       }}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</Button>
         <Button variant="ghost" className="icon-button close-nav" aria-label="Close menu" ref={menuClose} onClick={closeMobileMenu}><X size={17} /></Button></div>
@@ -155,22 +156,22 @@ export function Application({ route }: { route: string }) {
       <Button variant="ghost" className="search-command" onClick={event => openOverlay('command', event.currentTarget)}><Search size={16} /><span className="search-label">Find a page…</span><kbd aria-hidden="true">Ctrl K</kbd></Button>
       <nav className="sidebar-nav" aria-label="Primary">
         {['Workspace', 'People', 'Settings'].map(group => <div className="nav-group" key={group}><p>{group}</p>
-          {allowed.filter(item => item.group === group).map(({ route: key, title, icon: Icon }) => <Link className={'nav-link' + (route === key ? ' selected' : '')} href={href(key)} key={key} onClick={() => setMobileOpen(false)} aria-current={route === key ? 'page' : undefined} aria-label={title}><Icon size={17} /><span>{title}</span></Link>)}
+          {allowed.filter(item => item.group === group).map(({ route: key, title, icon: Icon }) => <Link className={'nav-link' + (route === key ? ' selected' : '')} href={workspacePath(key)} key={key} onClick={() => setMobileOpen(false)} aria-current={route === key ? 'page' : undefined} aria-label={title}><Icon size={17} /><span>{title}</span></Link>)}
         </div>)}
       </nav>
-      <div className="sidebar-bottom"><Link className="profile-link" href="/profile" onClick={() => setMobileOpen(false)}>
+      <div className="sidebar-bottom"><Link className="profile-link" href={workspacePath('profile')} onClick={() => setMobileOpen(false)}>
         <Avatar name={session.user.name} /><span className="profile-label"><strong>{session.user.name}</strong><small>{roleInfo[roles[0]][0]}</small></span><span className="sr-only">My profile</span>
       </Link><Button variant="ghost" className="icon-button logout" aria-label="Sign out" title="Sign out" onClick={() => void logout()}><LogOut size={16} /></Button></div>
     </aside>
     <div className="app-body" inert={mobileOpen}>
       <header className="topbar">
         <Button variant="ghost" className="icon-button open-nav" aria-label="Open navigation" ref={menuTrigger} aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></Button>
-        <nav className="crumbs" aria-label="Breadcrumb"><Link href="/">{organization.name}</Link><ChevronRight size={13} /><span aria-current="page">{current?.title ?? 'Workspace'}</span></nav>
+        <nav className="crumbs" aria-label="Breadcrumb"><Link href={workspaceHome}>{organization.name}</Link><ChevronRight size={13} /><span aria-current="page">{current?.title ?? 'Workspace'}</span></nav>
         <div className="top-actions"><Button variant="ghost" className="icon-button top-search" aria-label="Search pages" onClick={event => openOverlay('command', event.currentTarget)}><Search size={18} /></Button><ThemeButton theme={theme} toggle={toggleTheme} /></div>
       </header>
       <main id="main" className="content">
         <ErrorBox message={error} />
-        {!current ? <div className="panel restricted"><CircleHelp size={24} /><h1>Access restricted</h1><p className="muted">Your role does not have access to this page.</p><Link className="button button-neutral" href="/">Return to overview</Link></div> :
+        {!current ? <div className="panel restricted"><CircleHelp size={24} /><h1>Access restricted</h1><p className="muted">Your role does not have access to this page.</p><Link className="button button-neutral" href={workspaceHome}>Return to overview</Link></div> :
           route === 'dashboard' ? <Dashboard key={base} base={base} name={organization.name} firstName={session.user.name.split(' ')[0]} manager={manager} /> :
           route === 'roles' ? <Roles roles={roles} manager={manager} /> :
           route === 'settings' || route === 'profile' ? <Preferences key={base + route} base={base} route={route} organization={organization} user={session.user} refresh={refresh} /> :
@@ -182,11 +183,11 @@ export function Application({ route }: { route: string }) {
       <div className="command-results">{session.organizations.map(item => <Button disabled={switching} variant="ghost" className="command-item" key={item.organization.id} onClick={() => void changeOrganization(item.organization.id)}>
         <Avatar name={item.organization.name} square /><span>{item.organization.name}</span>{item.organization.id === organization.id ? <small>Current</small> : <ArrowLeftRight size={15} />}
       </Button>)}</div>
-      <Link className="button button-neutral full" href="/onboarding" onClick={() => setOverlay(undefined)}><Plus size={16} /> Create organization</Link>
+      <Link className="button button-neutral full" href={workspacePath('onboarding')} onClick={() => setOverlay(undefined)}><Plus size={16} /> Create organization</Link>
     </Modal>}
     {overlay === 'command' && <Modal title="Find a page" detail="Search pages available in your workspace." onClose={() => setOverlay(undefined)}>
       <Field label="Search pages"><input autoFocus value={command} onChange={event => setCommand(event.target.value)} placeholder="Search by page name…" /></Field>
-      <div className="command-results">{allowed.filter(item => item.title.toLowerCase().includes(command.toLowerCase())).map(item => <Link className="command-item button button-ghost" href={href(item.route)} onClick={() => { setOverlay(undefined); setMobileOpen(false); }} key={item.route}><item.icon size={16} /><span>{item.title}</span><ArrowRight size={15} /></Link>)}
+      <div className="command-results">{allowed.filter(item => item.title.toLowerCase().includes(command.toLowerCase())).map(item => <Link className="command-item button button-ghost" href={workspacePath(item.route)} onClick={() => { setOverlay(undefined); setMobileOpen(false); }} key={item.route}><item.icon size={16} /><span>{item.title}</span><ArrowRight size={15} /></Link>)}
         {!allowed.some(item => item.title.toLowerCase().includes(command.toLowerCase())) && <p className="muted">No pages match your search.</p>}
       </div><p className="command-help"><Command size={13} /> Ctrl/⌘ + K to open · Esc to close</p>
     </Modal>}
@@ -202,7 +203,7 @@ function Onboarding({ refresh, existing, logout }: { refresh: () => Promise<void
     const name = new FormData(event.currentTarget).get('name');
     setBusy(true);
     setError('');
-    try { await api('/organizations', 'POST', { name }); await refresh(); router.replace('/'); }
+    try { await api('/organizations', 'POST', { name }); await refresh(); router.replace(workspaceHome); }
     catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }
@@ -210,7 +211,7 @@ function Onboarding({ refresh, existing, logout }: { refresh: () => Promise<void
     <p className="muted">Set up a workspace for your team. You’ll be its organization owner.</p>
     <ErrorBox message={error} /><form className="stack" onSubmit={submit}><Field label="Organization name"><input name="name" autoComplete="organization" required minLength={2} maxLength={100} placeholder="Northline Supply" /></Field>
       <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create organization'}<ArrowRight size={16} /></Button></form>
-    {existing ? <Link className="text-link" href="/">Return to workspace</Link> : <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>}
+    {existing ? <Link className="text-link" href={workspaceHome}>Return to workspace</Link> : <Button variant="ghost" onClick={() => void logout()}>Sign out</Button>}
   </section></main>;
 }
 
@@ -227,7 +228,7 @@ function InviteLanding({ session, refresh }: { session?: Session | null; refresh
   async function accept() {
     setError('');
     setBusy(true);
-    try { await api('/organizations/accept-invitation', 'POST', { token }); sessionStorage.removeItem('opsflow-invite'); await refresh(); router.replace('/'); }
+    try { await api('/organizations/accept-invitation', 'POST', { token }); sessionStorage.removeItem('opsflow-invite'); await refresh(); router.replace(workspaceHome); }
     catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }

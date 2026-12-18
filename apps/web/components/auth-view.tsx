@@ -1,19 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { Brand } from './brand';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Mail, Moon, Sun } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
-import { api } from './data';
-import { Brand, Button, ErrorBox, Field } from './ui';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Mail, Moon, ShieldCheck, Sun, UserRoundPlus } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { api, type Session } from './data';
+import { signInDestination } from './routes';
+import { Button, ErrorBox, Field } from './ui';
+import './auth.css';
 
 const copy: Record<string, [string, string, string]> = {
-  login: ['Sign in to OpsFlow', 'Enter your work credentials to access your workspace.', 'Sign in'],
-  register: ['Create your account', 'Use your work email to get started with OpsFlow.', 'Create account'],
+  login: ['Sign in to OpsFlow', 'Continue to your organization’s workspace.', 'Sign in'],
+  register: ['Create your account', 'Use your work email to set up an OpsFlow workspace or join your team.', 'Create account'],
   forgot: ['Reset your password', 'We’ll email you a link to choose a new password.', 'Send reset link'],
   reset: ['Choose a new password', 'Enter a new password for your OpsFlow account.', 'Update password'],
-  verify: ['Verify your email', 'Confirm your email address to start using OpsFlow.', 'Verify email']
+  verify: ['Verify your email', 'Confirm your email address to access your workspace.', 'Verify email']
 };
+
+function destination(next: string | null) {
+  return sessionStorage.getItem('opsflow-invite') ? '/invite' : signInDestination(next);
+}
 
 export function ThemeButton({ theme, toggle }: { theme: string; toggle: () => void }) {
   return <Button variant="ghost" className="icon-button" onClick={toggle} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}>
@@ -29,14 +36,25 @@ export function AuthView({ route, theme, toggle, refresh }: { route: string; the
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [visiblePassword, setVisiblePassword] = useState(false);
+  const passwordId = useId();
   const [title, subtitle, action] = copy[route];
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setToken(params.get('token') ?? '');
     setEmail(params.get('email') ?? '');
     if (params.get('error') === 'google') setError('Google sign-in could not be completed. Try again or sign in with email.');
-    if (route === 'login' || route === 'register') api<{ google: boolean }>('/auth/providers').then(result => setGoogle(result.google)).catch(() => {});
-  }, [route]);
+    if (route !== 'login' && route !== 'register') return;
+
+    const request = new AbortController();
+    api<{ google: boolean }>('/auth/providers', 'GET', undefined, request.signal)
+      .then(result => { if (!request.signal.aborted) setGoogle(result.google); }).catch(() => {});
+    api<Session>('/auth/me', 'GET', undefined, request.signal).then(result => {
+      if (!request.signal.aborted && result.user.verifiedAt) router.replace(destination(params.get('next')));
+    }).catch(() => {});
+    return () => request.abort();
+  }, [route, router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +80,7 @@ export function AuthView({ route, theme, toggle, refresh }: { route: string; the
         if (!result.verified) router.push('/verify?email=' + encodeURIComponent(email));
         else {
           await refresh();
-          router.replace(sessionStorage.getItem('opsflow-invite') ? '/invite' : '/');
+          router.replace(destination(new URLSearchParams(window.location.search).get('next')));
         }
       }
     } catch (failure) {
@@ -70,37 +88,47 @@ export function AuthView({ route, theme, toggle, refresh }: { route: string; the
     } finally { setBusy(false); }
   }
 
-  const requiresPassword = route === 'login' || route === 'register' || route === 'reset' || (route === 'verify' && token);
+  const newPassword = route === 'register' || route === 'reset';
+  const requiresPassword = route === 'login' || newPassword || (route === 'verify' && token);
   const requiresEmail = route === 'login' || route === 'register' || route === 'forgot' || (route === 'verify' && !token);
   const completed = Boolean(message) && (route === 'reset' || (route === 'verify' && Boolean(token)));
-  return <div className="auth-shell">
-    <aside className="auth-aside">
-      <Link href="/login" aria-label="OpsFlow sign in"><Brand /></Link>
-      <div className="auth-art" aria-hidden="true"><div className="art-grid" /><div className="art-stack"><i /><i /><i /></div></div>
-      <div className="auth-aside-copy"><p>Procurement operations</p><h2>One workspace for the people behind every purchase.</h2></div>
-      <span className="auth-aside-foot">OpsFlow Workspace</span>
-    </aside>
-    <main id="main" className="auth-main">
-      <div className="auth-top"><Link className="auth-mobile-brand" href="/login"><Brand /></Link><ThemeButton theme={theme} toggle={toggle} /></div>
-      <div className="auth-content">
-        <span className="auth-icon">{route === 'verify' || route === 'forgot' ? <Mail size={21} /> : completed ? <Check size={21} /> : <ArrowRight size={21} />}</span>
-        <h1>{title}</h1><p className="muted intro">{subtitle}</p>
-        {route === 'verify' && !token && <p className="notice">Open the verification link sent to your email. You can request a fresh link below.</p>}
+  const Icon = completed ? Check : route === 'verify' || route === 'forgot' ? Mail : route === 'register' ? UserRoundPlus : route === 'reset' ? KeyRound : ShieldCheck;
+
+  return <div className="account-page">
+    <header className="account-header">
+      <Link className="account-back" href="/"><ArrowLeft size={17} aria-hidden="true" /><span>Back to home</span></Link>
+      <Link className="account-brand" href="/" aria-label="OpsFlow home"><Brand /></Link>
+      <div className="account-theme"><ThemeButton theme={theme} toggle={toggle} /></div>
+    </header>
+    <main id="main" className="account-main">
+      <section className="account-card" aria-labelledby="account-title">
+        <div className="account-heading">
+          <span className="account-emblem"><Icon size={25} aria-hidden="true" /></span>
+          <h1 id="account-title">{title}</h1><p>{subtitle}</p>
+        </div>
+        {route === 'verify' && !token && <p className="notice">Open the verification link in your email, or request a fresh link below.</p>}
         <ErrorBox message={error} />
         {!!message && <p className="success" role="status">{message}</p>}
-        {!completed && !(route === 'reset' && !token) && <form onSubmit={submit} className="stack">
+        {!completed && !(route === 'reset' && !token) && <form onSubmit={submit} className="stack account-form">
           {route === 'register' && <Field label="Full name"><input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Alex Morgan" /></Field>}
-          {requiresEmail && <Field label="Work email"><input name="email" type="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={254} autoComplete="email" placeholder="you@company.com" required /></Field>}
-          {requiresPassword && <Field label={route === 'verify' ? 'Registration password' : route === 'reset' ? 'New password' : 'Password'} hint={route === 'register' || route === 'reset' ? 'Use at least 12 characters.' : undefined}>
-            <input type="password" name="password" minLength={12} maxLength={128} autoComplete={route === 'register' || route === 'reset' ? 'new-password' : 'current-password'} required />
-          </Field>}
-          {route === 'login' && <Link className="forgot-link text-link" href="/forgot">Forgot password?</Link>}
-          <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : route === 'verify' && !token ? 'Resend verification email' : action}<ArrowRight size={16} /></Button>
+          {requiresEmail && <Field label="Work email"><input name="email" type="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={254} autoComplete={route === 'login' ? 'username' : 'email'} placeholder="you@company.com" required /></Field>}
+          {requiresPassword && <div className="field">
+            <label htmlFor={passwordId}>{route === 'verify' ? 'Registration password' : route === 'reset' ? 'New password' : 'Password'}</label>
+            <div className="account-password">
+              <input id={passwordId} type={visiblePassword ? 'text' : 'password'} name="password" minLength={12} maxLength={128} autoComplete={newPassword ? 'new-password' : 'current-password'} aria-describedby={newPassword ? passwordId + '-hint' : undefined} required />
+              <Button variant="ghost" className="icon-button" onClick={() => setVisiblePassword(value => !value)} aria-label={visiblePassword ? 'Hide password' : 'Show password'}>
+                {visiblePassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+              </Button>
+            </div>
+            {newPassword && <small id={passwordId + '-hint'}>Use at least 12 characters.</small>}
+          </div>}
+          {route === 'login' && <Link className="account-forgot text-link" href="/forgot">Forgot password?</Link>}
+          <Button className="account-submit" variant="primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : route === 'verify' && !token ? 'Resend verification email' : action}<ArrowRight size={16} aria-hidden="true" /></Button>
         </form>}
         {route === 'reset' && !token && <p className="notice"><Link className="text-link" href="/forgot">Request a password reset link.</Link></p>}
-        {google && (route === 'login' || route === 'register') && <a className="button button-neutral google-button" href="/api/auth/google">Continue with Google</a>}
-        <p className="auth-footer">{route === 'login' ? <>New to OpsFlow? <Link className="text-link" href="/register">Create an account</Link></> : <Link className="text-link back-link" href="/login"><ArrowLeft size={14} /> Back to sign in</Link>}</p>
-      </div>
+        {google && (route === 'login' || route === 'register') && <a className="button button-neutral account-provider" href="/api/auth/google">Continue with Google</a>}
+        <p className="account-footer">{route === 'login' ? <>New to OpsFlow? <Link className="text-link" href="/register">Create an account</Link></> : <Link className="text-link" href="/login"><ArrowLeft size={14} aria-hidden="true" /> Back to sign in</Link>}</p>
+      </section>
     </main>
   </div>;
 }

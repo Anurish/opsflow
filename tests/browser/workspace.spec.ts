@@ -14,8 +14,8 @@ async function checkAccessibility(page: Page) {
   expect.soft(result.violations.map(rule => ({ id: rule.id, elements: rule.nodes.map(node => node.target) }))).toEqual([]);
 }
 
-async function signIn(page: Page, address: string, pass: string) {
-  await page.goto(origin + '/login');
+async function signIn(page: Page, address: string, pass: string, navigate = true) {
+  if (navigate) await page.goto(origin + '/login');
   await page.getByLabel('Work email').fill(address);
   await page.getByLabel(/^Password/).fill(pass);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -39,7 +39,9 @@ async function mailLink(emailAddress: string, subject: string, previous?: string
   return link!;
 }
 test('registers, verifies by email, resets password and revokes the old browser session', async ({ page, browser }) => {
-  await page.goto('/register');
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('link', { name: 'Get started' }).click();
+  await expect(page).toHaveURL(/\/register$/);
   await page.getByLabel('Full name').fill('Acceptance User');
   await page.getByLabel('Work email').fill(email);
   await page.getByLabel(/^Password/).fill(password);
@@ -54,11 +56,14 @@ test('registers, verifies by email, resets password and revokes the old browser 
   await expect(page.getByRole('status')).toContainText('Email verified');
   await signIn(page, email, password);
   await expect(page.getByRole('heading', { name: 'Create an organization' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/onboarding$/);
   await page.getByLabel('Organization name').fill('Acceptance ' + randomUUID().slice(0, 8));
   await page.getByRole('button', { name: 'Create organization', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back, Acceptance' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Welcome back, Acceptance' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
   const resetContext = await browser.newContext();
   try {
     const reset = await resetContext.newPage();
@@ -67,7 +72,7 @@ test('registers, verifies by email, resets password and revokes the old browser 
     await reset.getByRole('button', { name: 'Send reset link' }).click();
     await expect(reset.getByRole('status')).toContainText('email is on its way');
     await reset.goto(await mailLink(email, 'Reset your OpsFlow password'));
-    await reset.getByLabel('New password').fill(replacement);
+    await reset.getByLabel('New password', { exact: true }).fill(replacement);
     await reset.getByRole('button', { name: 'Update password' }).click();
     await expect(reset.getByRole('status')).toContainText('Password updated');
   } finally { await resetContext.close(); }
@@ -77,6 +82,7 @@ test('registers, verifies by email, resets password and revokes the old browser 
   await expect(page.getByRole('alert').filter({ hasText: 'Check your email and password' })).toBeVisible();
   await signIn(page, email, replacement);
   await expect(page.getByRole('heading', { name: 'Welcome back, Acceptance' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -157,7 +163,7 @@ test('desktop, tablet and mobile screenshots fit the viewport and navigation is 
   await checkAccessibility(page);
   await page.screenshot({ path: folder + '/overview-desktop.png', fullPage: true, animations: 'disabled' });
   await page.setViewportSize({ width: 820, height: 1080 });
-  await page.goto('/employees');
+  await page.goto('/app/employees');
   await expect(page.getByRole('table')).toBeVisible();
   await page.screenshot({ path: folder + '/employees-tablet.png', fullPage: true, animations: 'disabled' });
   await page.getByRole('button', { name: 'Next page' }).click();
@@ -180,7 +186,91 @@ test('desktop, tablet and mobile screenshots fit the viewport and navigation is 
   await checkAccessibility(page);
   await page.screenshot({ path: folder + '/employees-mobile-dark.png', fullPage: true, animations: 'disabled' });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Recently joined' })).toBeVisible();
   await page.screenshot({ path: folder + '/overview-mobile-dark.png', fullPage: true, animations: 'disabled' });
+});
+
+test('public navigation identifies the live workspace and planned lifecycle on desktop and mobile', async ({ page }) => {
+  const folder = process.env.SCREENSHOT_DIR ?? 'test-results/screenshots';
+  await mkdir(folder, { recursive: true });
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The workspace behind every purchase.');
+  const preview = page.getByRole('img', { name: /OpsFlow workspace showing/ });
+  await expect(preview).toBeVisible();
+  await expect.poll(() => preview.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByText('Available today', { exact: true }).first()).toBeVisible();
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
+  await expect(banner.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/register');
+  await banner.getByRole('link', { name: 'Lifecycle' }).click();
+  await expect(page).toHaveURL(/#lifecycle$/);
+  const lifecycle = page.getByRole('region', { name: 'From request to supplier payment.' });
+  await expect(lifecycle.getByText('Planned workflow')).toBeVisible();
+  await expect(lifecycle.locator('[data-reveal]')).toHaveClass(/section-entered/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(lifecycle.locator('[data-reveal]')).toHaveCSS('animation-name', 'none');
+  await expect(lifecycle.getByRole('listitem')).toHaveCount(8);
+  await expect(lifecycle.getByRole('heading', { name: 'Supplier payment', exact: true })).toBeVisible();
+  await checkAccessibility(page);
+  await page.goto('/');
+  await page.screenshot({ path: folder + '/public-desktop.png', fullPage: true, animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.site-mobile-menu summary').press('Enter');
+  const mobileNavigation = page.getByRole('navigation', { name: 'Mobile navigation' });
+  await mobileNavigation.getByRole('link', { name: 'Teams' }).click();
+  await expect(page).toHaveURL(/#teams$/);
+  await expect(mobileNavigation).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Give each team a clear role.' })).toBeVisible();
+  await page.goto('/');
+  await checkAccessibility(page);
+  await page.screenshot({ path: folder + '/public-mobile.png', fullPage: true, animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in to OpsFlow' })).toBeVisible();
+  const privateInput = page.getByLabel('Password', { exact: true });
+  await expect(privateInput).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(privateInput).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(privateInput).toHaveAttribute('type', 'password');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await checkAccessibility(page);
+  await page.screenshot({ path: folder + '/login-mobile.png', fullPage: true, animations: 'disabled' });
+  await page.getByRole('link', { name: 'Back to home', exact: true }).click();
+  await expect(page).toHaveURL(origin + '/');
+});
+
+test('protects old and new workspace links and restores the destination after sign-in', async ({ page }) => {
+  const demo = process.env.DEMO_PASSWORD;
+  if (!demo) throw new Error('Set DEMO_PASSWORD to the seeded local password.');
+
+  await page.goto('/employees?source=bookmark');
+  await expect(page.getByRole('heading', { name: 'Sign in to OpsFlow' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('next')).toBe('/app/employees?source=bookmark');
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await signIn(page, 'owner@demo.opsflow.test', demo, false);
+  await expect(page).toHaveURL(origin + '/app/employees?source=bookmark');
+  await expect(page.getByRole('heading', { name: 'Employees' })).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Overview' }).click();
+  await expect(page).toHaveURL(origin + '/app');
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The workspace behind every purchase.');
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(origin + '/app');
+  await expect(page.getByRole('heading', { name: 'Welcome back, Maya' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(origin + '/login');
+
+  await page.goto('/login?next=' + encodeURIComponent('https://example.invalid/'));
+  await signIn(page, 'owner@demo.opsflow.test', demo, false);
+  await expect(page).toHaveURL(origin + '/app');
+  await expect(page.getByRole('heading', { name: 'Welcome back, Maya' })).toBeVisible();
 });

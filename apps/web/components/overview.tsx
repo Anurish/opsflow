@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, Building2, CalendarDays, CircleCheck, Mail, Settings, ShieldCheck, Users, Workflow } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { allRoles, api, date, roleInfo, type Organization, type Role, type Summary, type User } from './data';
+import { workspacePath } from './routes';
 import { Avatar, Button, Empty, ErrorBox, Field, RoleTags, Skeleton } from './ui';
 
 export function Heading({ title, detail, children }: { title: string; detail: string; children?: ReactNode }) {
@@ -22,20 +23,20 @@ export function Dashboard({ base, name, firstName, manager }: { base: string; na
     return () => request.abort();
   }, [base, attempt]);
   const metrics = data ? [
-    { label: 'Employees', value: data.members, icon: Users, description: 'Workspace members', href: '/employees' },
-    { label: 'Departments', value: data.departments, icon: Workflow, description: 'Teams in this organization', href: '/departments' },
-    ...(data.invitations === null ? [] : [{ label: 'Pending invitations', value: data.invitations, icon: Mail, description: 'Awaiting acceptance', href: '/invitations' }])
+    { label: 'Employees', value: data.members, icon: Users, description: 'Workspace members', href: workspacePath('employees') },
+    { label: 'Departments', value: data.departments, icon: Workflow, description: 'Teams in this organization', href: workspacePath('departments') },
+    ...(data.invitations === null ? [] : [{ label: 'Pending invitations', value: data.invitations, icon: Mail, description: 'Awaiting acceptance', href: workspacePath('invitations') }])
   ] : [];
   const tasks = [
-    { title: 'Employee directory', detail: 'Find people and see their workspace roles.', href: '/employees', icon: Users },
-    { title: 'Departments', detail: 'See how your teams are organized.', href: '/departments', icon: Workflow },
-    manager ? { title: 'Organization settings', detail: 'Manage your workspace details.', href: '/settings', icon: Settings } :
-      { title: 'My profile', detail: 'Manage your account details.', href: '/profile', icon: Settings }
+    { title: 'Employee directory', detail: 'Find people and see their workspace roles.', href: workspacePath('employees'), icon: Users },
+    { title: 'Departments', detail: 'See how your teams are organized.', href: workspacePath('departments'), icon: Workflow },
+    manager ? { title: 'Organization settings', detail: 'Manage your workspace details.', href: workspacePath('settings'), icon: Settings } :
+      { title: 'My profile', detail: 'Manage your account details.', href: workspacePath('profile'), icon: Settings }
   ];
   return <>
     <div className="section-label"><span className="section-dot" /> Workspace overview</div>
     <Heading title={'Welcome back, ' + firstName} detail={'People and workspace access for ' + name + '.'}>
-      {manager && <Button asChild variant="primary"><Link href="/invitations?new=1"><Mail size={16} /> Invite employee</Link></Button>}
+      {manager && <Button asChild variant="primary"><Link href={workspacePath('invitations') + '?new=1'}><Mail size={16} /> Invite employee</Link></Button>}
     </Heading>
     {error ? <div className="panel retry-panel"><ErrorBox message={error} /><Button onClick={() => { setError(''); retry(attempt + 1); }}>Retry</Button></div> : !data ? <Skeleton /> :
       <>
@@ -45,7 +46,7 @@ export function Dashboard({ base, name, firstName, manager }: { base: string; na
           </Link>)}</div>
         <div className="overview-grid">
           <section className="panel overview-panel"><div className="panel-heading"><div><h2>Recently joined</h2><p className="muted">Latest members of this organization</p></div>
-            <Link className="text-link view-all" href="/employees">View directory <ArrowRight size={14} /></Link></div>
+            <Link className="text-link view-all" href={workspacePath('employees')}>View directory <ArrowRight size={14} /></Link></div>
             {data.recent.length ? <ul className="recent-list">{data.recent.map(item => <li key={item.user.id}><Avatar name={item.user.name} /><div className="recent-name"><strong>{item.user.name}</strong><small>{item.user.email}</small></div>
               <RoleTags roles={item.roles} /><time dateTime={item.joinedAt}>{date(item.joinedAt)}</time></li>)}</ul> :
               <Empty title="No recent members" detail="New workspace members appear here." />}
@@ -88,7 +89,7 @@ export function Preferences({ route, base, organization, user, refresh }: { rout
 export function Roles({ roles, manager }: { roles: Role[]; manager: boolean }) {
   return <><Heading title="Roles & permissions" detail="See what workspace roles can access." />
     <section className="panel roles-panel"><div className="panel-heading"><div><h2>Your workspace access</h2><p className="muted">Roles assigned to your membership</p></div><RoleTags roles={roles} /></div></section>
-    <section className="panel roles-panel"><div className="panel-heading"><div><h2>Available roles</h2><p className="muted">Workspace permissions and team responsibilities</p></div>{manager && <Link className="text-link" href="/employees">Manage employee roles <ArrowRight size={14} /></Link>}</div>
+    <section className="panel roles-panel"><div className="panel-heading"><div><h2>Available roles</h2><p className="muted">Workspace permissions and team responsibilities</p></div>{manager && <Link className="text-link" href={workspacePath('employees')}>Manage employee roles <ArrowRight size={14} /></Link>}</div>
       <ul className="role-list">{allRoles.map(role => <li key={role}><span className="quick-icon"><ShieldCheck size={16} /></span><div><strong>{roleInfo[role][0]}</strong><p className="muted">{roleInfo[role][1]}</p></div></li>)}</ul>
     </section>
   </>;

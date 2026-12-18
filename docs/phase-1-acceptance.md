@@ -22,3 +22,14 @@ The local production stack runs at [OpsFlow](http://localhost:3000), with [Swagg
 The seeded workspaces are Northline Supply and Fieldwork Studio. The owner can switch between both. The seeded administrator and employee belong only to Northline Supply.
 
 Mailpit was the verified email provider for this gate. Google OAuth and external SMTP are configurable and require provider credentials for live verification. See the [runtime configuration](../README.md#external-integrations) for setup.
+
+## Public site and authentication follow-up
+
+The [public landing page](http://localhost:3000/) uses actual demo workspace previews and labels the procurement lifecycle as planned. The [authenticated workspace](http://localhost:3000/app) is under /app. Previous workspace links redirect and keep their query parameters.
+
+The latest Docker production build reached healthy status for all five services. Five Playwright scenarios and five API integration tests passed. The browser checks covered public navigation, reduced motion, mobile layouts, registration, sign-in, Mailpit verification and reset, logout, invitation acceptance, and safe return to protected workspace routes. Axe reported zero violations under the selected WCAG A and AA rules on the tested views. Lint, TypeScript checks, and the npm audit passed. The restart check verified persisted records and sessions, rotation, revocation, and expiry.
+
+- [Public site on desktop](screenshots/public-refresh/public-desktop.png)
+- [Public site on mobile](screenshots/public-refresh/public-mobile.png)
+- [Centered sign-in on desktop](screenshots/public-refresh/login-desktop.png)
+- [Centered sign-in on mobile](screenshots/public-refresh/login-mobile.png)

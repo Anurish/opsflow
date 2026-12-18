@@ -8,7 +8,7 @@ Use Docker Desktop in Linux-container mode, Docker Compose, and Node.js 22 LTS f
 
 1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random hexadecimal string. The local Compose database URL expects a URL-safe value.
 2. Run `docker compose up -d --build --wait`.
-3. Open [OpsFlow](http://localhost:3000), [Mailpit](http://localhost:8025), or [Swagger](http://localhost:3000/api/docs).
+3. Open the [OpsFlow public site](http://localhost:3000), the [authenticated workspace](http://localhost:3000/app), [Mailpit](http://localhost:8025), or [Swagger](http://localhost:3000/api/docs).
 4. For synthetic fixtures, set `DEMO_PASSWORD` in your shell to a local-only password of at least 12 characters and run `docker compose exec -T -e DEMO_PASSWORD api npm run seed`. The seeded sign-ins are `owner@demo.opsflow.test`, `admin@demo.opsflow.test` and `employee@demo.opsflow.test`. The seed preserves existing records and passwords. The owner belongs to Northline Supply and Fieldwork Studio. The administrator and employee belong only to Northline Supply.
 
 Use `docker compose ps` and `/api/health` to inspect readiness. Named volumes hold database, queue, and local mail data. The restart test checks the current session and stored records after restarting the app and its data services.

@@ -41,6 +41,12 @@ Use explicit visible labels, a compact vertical form pattern and a single primar
 
 Use the focus token for a visible 2-pixel outline. Pair status colors with text. Give icon-only controls accessible names and maintain at least a 24-pixel target with larger common controls. Respect the system color preference by default and honor reduced motion. The sidebar overlays the workspace at widths up to 960 pixels. Stack overview panels at 920 pixels and stack metrics below 500 pixels. Verify the tab order and page overflow at desktop, tablet and mobile widths.
 
+## Public website and accounts
+
+Use the same Geist typography and workspace brand on the public site and account screens. Public hero headings can scale from 44 to 76 pixels. Present product previews as real interface captures and label seeded data. Keep available workspace capabilities separate from the planned procurement lifecycle. Public section links and account actions should remain accessible in the compact navigation.
+
+Use a centered account card, a clear home link, and a persistent theme control. Give inputs visible labels and keep errors next to the forms that produced them. Section entrance motion uses a short opacity and position transition, with content visible before any JavaScript runs. Honor reduced-motion preferences for both transitions and anchor scrolling.
+
 ## References
 
 - Compact navigation, real labels and keyboard-first interaction. [Linear](https://linear.app/)
@@ -48,3 +54,4 @@ Use the focus token for a visible 2-pixel outline. Pair status colors with text.
 - Semantic tables, row actions and accessible sorting. [IBM Carbon data table](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines)
 - Consistent density, clear focus, responsive checks and semantic colors. [UI/UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)
 - Product-specific typography, grounded copy and a distinct composition. [Frontend Design](https://github.com/anthropics/skills/tree/main/skills/frontend-design)
+- Real interface previews paired with concise, role-specific product explanations. [Attio](https://attio.com/)

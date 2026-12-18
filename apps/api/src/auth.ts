@@ -182,7 +182,7 @@ export class AuthService {
       return tx.user.create({ data: { email, googleId: identity.sub, name: identity.name?.trim().slice(0, 100) || email, verifiedAt: new Date() } });
     });
     await this.issue(user.id, user.authVersion, req, res);
-    res.redirect('/');
+    res.redirect('/app');
   }
 }
 
