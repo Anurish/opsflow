@@ -1,0 +1,45 @@
+name: Phase acceptance
+on:
+  pull_request:
+  push:
+permissions:
+  contents: read
+jobs:
+  phase-one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm audit --audit-level=high
+      - name: Configure local fixtures
+        run: |
+          db_password="$(openssl rand -hex 24)"
+          demo_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$db_password"
+          echo "::add-mask::$demo_password"
+          echo "POSTGRES_PASSWORD=$db_password" > .env
+          echo "DEMO_PASSWORD=$demo_password" >> "$GITHUB_ENV"
+      - name: Build production images and start services
+        run: docker compose up -d --build --wait --wait-timeout 150
+      - run: docker compose exec -T -e DEMO_PASSWORD api npm run seed
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: node tests/restart.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-one-browser-artifacts
+          path: test-results/
+      - run: docker compose down
+        if: always()

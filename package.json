@@ -1,0 +1,36 @@
+{
+  "name": "opsflow",
+  "private": true,
+  "workspaces": ["apps/api", "apps/web"],
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "lint": "eslint apps tests",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "jest --runInBand",
+    "test:browser": "playwright test",
+    "generate": "prisma generate --schema apps/api/prisma/schema.prisma",
+    "migrate": "prisma migrate deploy --schema apps/api/prisma/schema.prisma",
+    "seed": "tsx apps/api/prisma/seed.ts"
+  },
+  "overrides": {
+    "bullmq": { "semver": "7.8.6" },
+    "@prisma/config": { "effect": "^3.22.1" },
+    "glob": "^15.0.8",
+    "test-exclude": { "minimatch": "^11.0.18" }
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.57.0",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.0.0",
+    "eslint": "^9.39.0",
+    "jest": "^30.2.0",
+    "prisma": "7.10.1",
+    "ts-jest": "^29.4.0",
+    "tsx": "^4.21.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.0"
+  }
+}

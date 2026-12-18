@@ -1,0 +1,34 @@
+# OpsFlow
+
+OpsFlow is a multi-tenant workspace for enterprise procure-to-pay operations. Phase 1 establishes accounts, workspace administration, and employee access. Procurement transactions will be introduced in later phases.
+
+## Run locally
+
+Use Docker Desktop in Linux-container mode, Docker Compose, and Node.js 22 LTS for host checks. On Windows PowerShell, use `npm.cmd` if script execution disables `npm.ps1`.
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` to a random hexadecimal string. The local Compose database URL expects a URL-safe value.
+2. Run `docker compose up -d --build --wait`.
+3. Open [OpsFlow](http://localhost:3000), [Mailpit](http://localhost:8025), or [Swagger](http://localhost:3000/api/docs).
+4. For synthetic fixtures, set `DEMO_PASSWORD` in your shell to a local-only password of at least 12 characters and run `docker compose exec -T -e DEMO_PASSWORD api npm run seed`. The seeded sign-ins are `owner@demo.opsflow.test`, `admin@demo.opsflow.test` and `employee@demo.opsflow.test`. The seed preserves existing records and passwords. The owner belongs to Northline Supply and Fieldwork Studio. The administrator and employee belong only to Northline Supply.
+
+Use `docker compose ps` and `/api/health` to inspect readiness. Named volumes hold database, queue, and local mail data. The restart test checks the current session and stored records after restarting the app and its data services.
+
+## Development and checks
+
+Run `npm ci`, `npm run generate`, `npm run lint`, `npm run typecheck`, and `npm run build`. With the seeded Docker stack running and `DEMO_PASSWORD` in the host shell, run `npm test` and `npm run test:browser`. Install Chromium with `npx playwright install chromium`. `node tests/restart.mjs` restarts the local Compose services and verifies persistence. Browser screenshots default to `test-results/screenshots`. See the [Phase 1 acceptance record](docs/phase-1-acceptance.md) for the verified local results and captures.
+
+## Architecture
+
+- `apps/web` contains the Next.js App Router frontend, customized shadcn-style components using Radix, shared interaction patterns, and the same-origin REST proxy.
+- `apps/api` contains the NestJS authentication and organization modules, request validation, structured logging, Swagger, Prisma, and a BullMQ email worker.
+- PostgreSQL models global users, one-time account tokens, revocable sessions, and tenant-scoped organizations, memberships, departments, and invitations. Composite membership and department keys enforce organization boundaries. A partial unique index protects the organization owner slot. Transactional services use serializable isolation with bounded retries for concurrent changes.
+- Mutations require the configured browser Origin and `X-OpsFlow-Request: 1`. Cookies are HTTP-only and SameSite=Lax. Passwords use scrypt, bearer credentials are stored as hashes, and Redis enforces throttling for authentication requests. Session rotation checks current expiry on bootstrap, and password reset revokes all sessions. Verification requires the registration password to prevent activation of a password chosen by another person.
+- The [design system](docs/design-system.md) and [phase rules](AGENTS.md) apply to all future changes.
+
+## External integrations
+
+Mailpit is the default local email sink. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and `MAIL_FROM` for a real SMTP provider. Use HTTPS with `COOKIE_SECURE=true` when deploying behind a TLS endpoint. Set `APP_ORIGIN` to the public origin.
+
+For Google sign-in, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and register `APP_ORIGIN/api/auth/google/callback` as the redirect URI. Existing password accounts retain their sign-in method. Email and invitation records are saved before the delivery job is queued. If the queue is temporarily unreachable, request another link or resend the invitation.
+
+Owner transfer, account-linking, custom role definitions, and procurement transactions are outside the Phase 1 interface. The five non-administrative roles have directory access in this phase.

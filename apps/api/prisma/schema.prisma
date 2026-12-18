@@ -1,0 +1,114 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  EMPLOYEE
+  DEPARTMENT_MANAGER
+  PROCUREMENT_OFFICER
+  FINANCE_OFFICER
+  WAREHOUSE_OFFICER
+}
+
+enum TokenKind {
+  VERIFY
+  RESET
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  name         String
+  password     String?
+  googleId     String?        @unique
+  verifiedAt   DateTime?
+  authVersion  Int            @default(0)
+  createdAt    DateTime       @default(now())
+  memberships  Membership[]
+  sessions     Session[]
+  tokens       AccountToken[]
+}
+
+model Organization {
+  id          String       @id @default(uuid())
+  name        String
+  createdAt   DateTime     @default(now())
+  departments Department[]
+  members     Membership[]
+  invitations Invitation[]
+}
+
+model Department {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  members        Membership[]
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model Membership {
+  organizationId String
+  userId         String
+  departmentId   String?
+  roles          Role[]
+  joinedAt       DateTime     @default(now())
+  user           User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department?  @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([organizationId, userId])
+  @@index([userId])
+  @@index([organizationId, departmentId])
+}
+
+model Invitation {
+  id             String       @id @default(uuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  roles          Role[]
+  digest         String       @unique
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+
+  @@unique([organizationId, email])
+  @@index([organizationId, createdAt])
+}
+
+model Session {
+  digest               String   @id
+  previousDigest       String?  @unique
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeOrganizationId String?
+  createdAt            DateTime @default(now())
+  rotatedAt            DateTime @default(now())
+  expiresAt            DateTime
+  absoluteExpiresAt    DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AccountToken {
+  digest    String    @id
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      TokenKind
+  expiresAt DateTime
+
+  @@unique([userId, kind])
+}
