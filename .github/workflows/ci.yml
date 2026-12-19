@@ -38,7 +38,17 @@ jobs:
       - run: docker compose exec -T -e DEMO_PASSWORD api npm run seed
       - run: npm test
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Run browser acceptance workflows
+        run: |
+          set -euo pipefail
+          for spec in tests/browser/*.spec.ts; do
+            # Keep the production per-IP auth limit intact while isolating each synthetic browser scenario.
+            docker compose exec -T redis redis-cli EVAL \
+              'local keys=redis.call("keys", "opsflow:limit:auth:*"); if #keys > 0 then return redis.call("del", unpack(keys)) end return 0' 0
+            name="${spec##*/}"
+            name="${name%.spec.ts}"
+            npx playwright test --output="test-results/$name" "$spec"
+          done
       - run: node tests/restart.mjs
       - uses: actions/upload-artifact@v4
         if: always()

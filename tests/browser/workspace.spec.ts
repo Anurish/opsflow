@@ -183,8 +183,8 @@ test('desktop, tablet and mobile screenshots fit the viewport and navigation is 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeHidden();
   await page.getByRole('button', { name: 'Use dark theme' }).click();
-  await checkAccessibility(page);
   await page.screenshot({ path: folder + '/employees-mobile-dark.png', fullPage: true, animations: 'disabled' });
+  await checkAccessibility(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Recently joined' })).toBeVisible();
