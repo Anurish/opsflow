@@ -2,6 +2,7 @@
   "name": "OpsFlow",
   "dockerComposeFile": ["../compose.yaml", "../docker-compose.codespaces.yaml"],
   "service": "web",
+  "overrideCommand": false,
   "workspaceFolder": "/workspaces/opsflow",
   "forwardPorts": [3000, 4000, 8025],
   "portsAttributes": {
