@@ -1,10 +1,18 @@
-import { Global, Injectable, Logger, Module, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Global, Injectable, Logger, Module, OnModuleDestroy, OnModuleInit, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaClient, Prisma } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Queue, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import nodemailer from 'nodemailer';
 import { config } from './config';
+
+function isWriteConflict(error: unknown) {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code === 'P2034';
+  // The PostgreSQL adapter can surface a COMMIT conflict before Prisma translates it.
+  if (!(error instanceof Error) || error.name !== 'DriverAdapterError') return false;
+  const cause = error.cause;
+  return typeof cause === 'object' && cause !== null && 'kind' in cause && cause.kind === 'TransactionWriteConflict';
+}
 
 @Injectable()
 export class Database extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -19,7 +27,8 @@ export class Database extends PrismaClient implements OnModuleInit, OnModuleDest
       try {
         return await this.$transaction(run, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       } catch (error) {
-        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') || attempt === 3) throw error;
+        if (!isWriteConflict(error)) throw error;
+        if (attempt === 3) throw new ConflictException('The data changed concurrently. Try again.');
         await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
       }
     }

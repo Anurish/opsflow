@@ -1,6 +1,6 @@
 # OpsFlow
 
-OpsFlow is a multi-tenant workspace for enterprise procure-to-pay operations. Phase 1 establishes accounts, workspace administration, and employee access. Procurement transactions will be introduced in later phases.
+OpsFlow is a multi-tenant workspace for enterprise procure-to-pay operations. The workspace includes accounts, organization administration, supplier and catalogue management, department budgets, purchase requisitions, and configurable approval workflows.
 
 ## Run locally
 
@@ -15,12 +15,12 @@ Use `docker compose ps` and `/api/health` to inspect readiness. Named volumes ho
 
 ## Development and checks
 
-Run `npm ci`, `npm run generate`, `npm run lint`, `npm run typecheck`, and `npm run build`. With the seeded Docker stack running and `DEMO_PASSWORD` in the host shell, run `npm test` and `npm run test:browser`. Install Chromium with `npx playwright install chromium`. `node tests/restart.mjs` restarts the local Compose services and verifies persistence. Browser screenshots default to `test-results/screenshots`. See the [Phase 1 acceptance record](docs/phase-1-acceptance.md) for the verified local results and captures.
+Run `npm ci`, `npm run generate`, `npm run lint`, `npm run typecheck`, and `npm run build`. With the seeded Docker stack running and `DEMO_PASSWORD` in the host shell, run `npm test` and `npm run test:browser`. Install Chromium with `npx playwright install chromium`. `node tests/restart.mjs` restarts the local Compose services and verifies persistence. Run `npx tsx tests/procurement-restart.ts` to check both Phase 1 sessions and Phase 2 procurement records across a Compose restart. Browser screenshots default to `test-results/screenshots`. See the [Phase 1 acceptance record](docs/phase-1-acceptance.md), [Phase 2 acceptance record](docs/phase-2-acceptance.md) and [procurement configuration guide](docs/phase-2-procurement.md).
 
 ## Architecture
 
 - `apps/web` contains the Next.js App Router frontend, customized shadcn-style components using Radix, shared interaction patterns, and the same-origin REST proxy.
-- `apps/api` contains the NestJS authentication and organization modules, request validation, structured logging, Swagger, Prisma, and a BullMQ email worker.
+- `apps/api` contains the NestJS authentication, organization and procurement modules, request validation, structured logging, Swagger, Prisma, and BullMQ workers for account email and procurement notifications.
 - PostgreSQL models global users, one-time account tokens, revocable sessions, and tenant-scoped organizations, memberships, departments, and invitations. Composite membership and department keys enforce organization boundaries. A partial unique index protects the organization owner slot. Transactional services use serializable isolation with bounded retries for concurrent changes.
 - Mutations require the configured browser Origin and `X-OpsFlow-Request: 1`. Cookies are HTTP-only and SameSite=Lax. Passwords use scrypt, bearer credentials are stored as hashes, and Redis enforces throttling for authentication requests. Session rotation checks current expiry on bootstrap, and password reset revokes all sessions. Verification requires the registration password to prevent activation of a password chosen by another person.
 - The [design system](docs/design-system.md) and [phase rules](AGENTS.md) apply to all future changes.
@@ -31,4 +31,4 @@ Mailpit is the default local email sink. Configure `SMTP_HOST`, `SMTP_PORT`, `SM
 
 For Google sign-in, configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and register `APP_ORIGIN/api/auth/google/callback` as the redirect URI. Existing password accounts retain their sign-in method. Email and invitation records are saved before the delivery job is queued. If the queue is temporarily unreachable, request another link or resend the invitation.
 
-Owner transfer, account-linking, custom role definitions, and procurement transactions are outside the Phase 1 interface. The five non-administrative roles have directory access in this phase.
+Owner transfer, account linking and custom role definitions remain outside the workspace interface. See the procurement configuration guide for role access and the Phase 2 budget model.

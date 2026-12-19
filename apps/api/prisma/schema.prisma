@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-
 }
 
 enum Role {
@@ -23,35 +22,41 @@ enum TokenKind {
 }
 
 model User {
-  id           String         @id @default(uuid())
-  email        String         @unique
-  name         String
-  password     String?
-  googleId     String?        @unique
-  verifiedAt   DateTime?
-  authVersion  Int            @default(0)
-  createdAt    DateTime       @default(now())
-  memberships  Membership[]
-  sessions     Session[]
-  tokens       AccountToken[]
+  id          String         @id @default(uuid())
+  email       String         @unique
+  name        String
+  password    String?
+  googleId    String?        @unique
+  verifiedAt  DateTime?
+  authVersion Int            @default(0)
+  createdAt   DateTime       @default(now())
+  memberships Membership[]
+  sessions    Session[]
+  tokens      AccountToken[]
 }
 
 model Organization {
-  id          String       @id @default(uuid())
-  name        String
-  createdAt   DateTime     @default(now())
-  departments Department[]
-  members     Membership[]
-  invitations Invitation[]
+  id               String             @id @default(uuid())
+  name             String
+  createdAt        DateTime           @default(now())
+  departments      Department[]
+  members          Membership[]
+  invitations      Invitation[]
+  suppliers        Supplier[]
+  catalogue        CatalogueItem[]
+  procurementAudit ProcurementAudit[]
 }
 
 model Department {
-  id             String       @id @default(uuid())
+  id             String             @id @default(uuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
   members        Membership[]
-  createdAt      DateTime     @default(now())
+  budgets        DepartmentBudget[]
+  workflows      ApprovalWorkflow[]
+  requisitions   Requisition[]
+  createdAt      DateTime           @default(now())
 
   @@unique([organizationId, id])
   @@unique([organizationId, name])
@@ -111,4 +116,277 @@ model AccountToken {
   expiresAt DateTime
 
   @@unique([userId, kind])
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CatalogueKind {
+  PRODUCT
+  SERVICE
+}
+
+enum RequisitionStatus {
+  DRAFT
+  SUBMITTED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  CANCELLED
+}
+
+enum ApprovalDecision {
+  APPROVE
+  REJECT
+  REQUEST_CHANGES
+}
+
+enum ApprovalScope {
+  DEPARTMENT
+  ORGANIZATION
+}
+
+model Supplier {
+  id             String              @id @default(uuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  nameKey        String
+  taxIdentifier  String?
+  paymentTerms   String
+  categories     String[]
+  contacts       Json
+  addresses      Json
+  status         SupplierStatus      @default(ACTIVE)
+  archivedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  catalogue      CatalogueSupplier[]
+  requisitions   Requisition[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, nameKey])
+  @@unique([organizationId, taxIdentifier])
+  @@index([organizationId, archivedAt, status, name])
+}
+
+model CatalogueItem {
+  id             String              @id @default(uuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sku            String
+  name           String
+  kind           CatalogueKind
+  category       String
+  description    String
+  unit           String
+  unitPrice      Decimal             @db.Decimal(22, 4)
+  currency       String              @db.Char(3)
+  active         Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  suppliers      CatalogueSupplier[]
+  lines          RequisitionLine[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, sku])
+  @@index([organizationId, active, name])
+}
+
+model CatalogueSupplier {
+  organizationId String
+  itemId         String
+  supplierId     String
+  item           CatalogueItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Cascade)
+  supplier       Supplier      @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+
+  @@id([organizationId, itemId, supplierId])
+  @@index([organizationId, supplierId])
+}
+
+model DepartmentBudget {
+  id             String        @id @default(uuid())
+  organizationId String
+  departmentId   String
+  department     Department    @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  label          String
+  periodStart    DateTime      @db.Date
+  periodEnd      DateTime      @db.Date
+  currency       String        @db.Char(3)
+  allocated      Decimal       @db.Decimal(22, 4)
+  reserved       Decimal       @default(0) @db.Decimal(22, 4)
+  committed      Decimal       @default(0) @db.Decimal(22, 4)
+  spent          Decimal       @default(0) @db.Decimal(22, 4)
+  submissions    ApprovalRun[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, departmentId, currency, periodStart])
+  @@index([organizationId, periodEnd])
+}
+
+model ApprovalWorkflow {
+  id             String         @id @default(uuid())
+  organizationId String
+  departmentId   String
+  department     Department     @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  currency       String         @db.Char(3)
+  version        Int
+  createdBy      String
+  createdAt      DateTime       @default(now())
+  rules          ApprovalRule[]
+  submissions    ApprovalRun[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, departmentId, currency, version])
+}
+
+model ApprovalRule {
+  organizationId String
+  workflowId     String
+  position       Int
+  workflow       ApprovalWorkflow @relation(fields: [organizationId, workflowId], references: [organizationId, id], onDelete: Restrict)
+  label          String
+  role           Role
+  scope          ApprovalScope
+  minimum        Decimal          @db.Decimal(22, 4)
+
+  @@id([organizationId, workflowId, position])
+}
+
+model Requisition {
+  id             String            @id @default(uuid())
+  organizationId String
+  requesterId    String
+  requesterName  String
+  departmentId   String
+  department     Department        @relation(fields: [organizationId, departmentId], references: [organizationId, id], onDelete: Restrict)
+  supplierId     String
+  supplier       Supplier          @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+  justification  String
+  deliveryDate   DateTime          @db.Date
+  currency       String            @db.Char(3)
+  total          Decimal           @db.Decimal(22, 4)
+  status         RequisitionStatus @default(DRAFT)
+  revision       Int               @default(1)
+  round          Int               @default(0)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  lines          RequisitionLine[]
+  submissions    ApprovalRun[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, requesterId, createdAt])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, departmentId])
+  @@index([organizationId, supplierId])
+}
+
+model RequisitionLine {
+  organizationId String
+  requisitionId  String
+  position       Int
+  itemId         String
+  requisition    Requisition   @relation(fields: [organizationId, requisitionId], references: [organizationId, id], onDelete: Restrict)
+  item           CatalogueItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict)
+  name           String
+  sku            String
+  unit           String
+  quantity       Decimal       @db.Decimal(13, 3)
+  unitPrice      Decimal       @db.Decimal(22, 4)
+  total          Decimal       @db.Decimal(22, 4)
+
+  @@id([organizationId, requisitionId, position])
+  @@index([organizationId, itemId])
+}
+
+model ApprovalRun {
+  organizationId String
+  requisitionId  String
+  round          Int
+  workflowId     String
+  budgetId       String
+  requisition    Requisition        @relation(fields: [organizationId, requisitionId], references: [organizationId, id], onDelete: Restrict)
+  workflow       ApprovalWorkflow   @relation(fields: [organizationId, workflowId], references: [organizationId, id], onDelete: Restrict)
+  budget         DepartmentBudget   @relation(fields: [organizationId, budgetId], references: [organizationId, id], onDelete: Restrict)
+  snapshot       Json
+  amount         Decimal            @db.Decimal(22, 4)
+  submittedAt    DateTime           @default(now())
+  resolvedAt     DateTime?
+  outcome        RequisitionStatus?
+  stages         ApprovalStage[]
+
+  @@id([organizationId, requisitionId, round])
+  @@index([organizationId, workflowId])
+  @@index([organizationId, budgetId])
+}
+
+model ApprovalStage {
+  id             String              @id @default(uuid())
+  organizationId String
+  requisitionId  String
+  round          Int
+  position       Int
+  run            ApprovalRun         @relation(fields: [organizationId, requisitionId, round], references: [organizationId, requisitionId, round], onDelete: Restrict)
+  label          String
+  role           Role
+  scope          ApprovalScope
+  openedAt       DateTime?
+  decision       ApprovalDecision?
+  decidedAt      DateTime?
+  decidedBy      String?
+  decidedByName  String?
+  comment        String?
+  outbox         ProcurementOutbox[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, requisitionId, round, position])
+  @@index([organizationId, role, decision, openedAt])
+}
+
+model ProcurementAudit {
+  id             String             @id @default(uuid())
+  organizationId String
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actorId        String
+  entity         String
+  entityId       String
+  action         String
+  details        Json
+  createdAt      DateTime           @default(now())
+  outbox         ProcurementOutbox?
+
+  @@unique([organizationId, id])
+  @@index([organizationId, entity, entityId, createdAt])
+}
+
+model ProcurementOutbox {
+  organizationId String
+  eventId        String
+  audit          ProcurementAudit          @relation(fields: [organizationId, eventId], references: [organizationId, id], onDelete: Restrict)
+  requesterId    String?
+  stageId        String?
+  stage          ApprovalStage?            @relation(fields: [organizationId, stageId], references: [organizationId, id], onDelete: Restrict)
+  createdAt      DateTime                  @default(now())
+  deliveredAt    DateTime?
+  notifications  ProcurementNotification[]
+
+  @@id([organizationId, eventId])
+  @@index([deliveredAt, createdAt])
+  @@index([organizationId, stageId])
+}
+
+model ProcurementNotification {
+  organizationId String
+  eventId        String
+  userId         String
+  event          ProcurementOutbox @relation(fields: [organizationId, eventId], references: [organizationId, eventId], onDelete: Restrict)
+  createdAt      DateTime          @default(now())
+  readAt         DateTime?
+
+  @@id([organizationId, eventId, userId])
+  @@index([organizationId, userId, createdAt])
 }

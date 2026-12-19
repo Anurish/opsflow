@@ -7,8 +7,8 @@ import { allRoles, api, date, roleInfo, type Organization, type Role, type Summa
 import { workspacePath } from './routes';
 import { Avatar, Button, Empty, ErrorBox, Field, RoleTags, Skeleton } from './ui';
 
-export function Heading({ title, detail, children }: { title: string; detail: string; children?: ReactNode }) {
-  return <header className="page-heading"><div><h1>{title}</h1><p className="muted">{detail}</p></div>{children && <div className="heading-actions">{children}</div>}</header>;
+export function Heading({ title, detail, children }: { title: string; detail?: string; children?: ReactNode }) {
+  return <header className="page-heading"><div><h1>{title}</h1>{detail && <p className="muted">{detail}</p>}</div>{children && <div className="heading-actions">{children}</div>}</header>;
 }
 
 export function Dashboard({ base, name, firstName, manager }: { base: string; name: string; firstName: string; manager: boolean }) {

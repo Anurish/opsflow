@@ -10,6 +10,7 @@ import { AuthModule, sessionCookie } from './auth';
 import { config } from './config';
 import { Database, Infrastructure, InfrastructureModule } from './infrastructure';
 import { OrganizationsModule } from './organizations';
+import { ProcurementModule } from './procurement/module';
 
 @ApiTags('Operations')
 @Controller('health')
@@ -26,7 +27,7 @@ class HealthController {
   }
 }
 
-@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule], controllers: [HealthController] })
+@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule], controllers: [HealthController] })
 export class AppModule {}
 
 @Catch()
@@ -35,7 +36,7 @@ class SafeErrors implements ExceptionFilter {
   catch(error: unknown, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse<Response>();
     const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : '';
-    if (code === 'P2002' || code === 'P2003') {
+    if (code === 'P2002' || code === 'P2003' || code === 'P2034') {
       res.status(409).json({ statusCode: 409, message: 'The change conflicts with existing records.' });
       return;
     }

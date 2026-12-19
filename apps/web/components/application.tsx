@@ -3,18 +3,26 @@
 import Link from 'next/link';
 import { Brand } from './brand';
 import { useRouter } from 'next/navigation';
-import { ArrowDownUp, ArrowLeftRight, ArrowRight, Building2, ChevronRight, CircleHelp, Command, LayoutDashboard, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, UserRound, Users, Workflow, X } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ArrowRight, Bell, Building2, ClipboardList, Inbox, Package, Store, Wallet, ChevronRight, CircleHelp, Command, LayoutDashboard, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, ShieldCheck, UserRound, Users, Workflow, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError, canManage, roleInfo, type Session } from './data';
 import { AuthView, ThemeButton } from './auth-view';
 import { Avatar, Button, ErrorBox, Field, Modal, Skeleton, markDialogTrigger } from './ui';
 import { Dashboard, Preferences, Roles } from './overview';
 import { Directory } from './directory';
-import { workspaceHome, workspacePath } from './routes';
+import { procurementSections, workspaceHome, workspacePath } from './routes';
+import { Procurement } from './procurement';
 
 const authRoutes = ['login', 'register', 'forgot', 'reset', 'verify'];
 const navigation = [
   { route: 'dashboard', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
+  { route: 'requisitions', title: 'Purchase requisitions', icon: ClipboardList, group: 'Procurement' },
+  { route: 'approvals', title: 'Pending approvals', icon: Inbox, group: 'Procurement' },
+  { route: 'suppliers', title: 'Supplier directory', icon: Store, group: 'Procurement' },
+  { route: 'catalogue', title: 'Catalogue', icon: Package, group: 'Procurement' },
+  { route: 'budgets', title: 'Department budgets', icon: Wallet, group: 'Procurement' },
+  { route: 'workflows', title: 'Approval workflows', icon: Workflow, group: 'Procurement', manage: true },
+  { route: 'notifications', title: 'Notifications', icon: Bell, group: 'Procurement' },
   { route: 'employees', title: 'Employees', icon: Users, group: 'People' },
   { route: 'departments', title: 'Departments', icon: Workflow, group: 'People' },
   { route: 'invitations', title: 'Invitations', icon: Mail, group: 'People', manage: true },
@@ -24,7 +32,7 @@ const navigation = [
 ];
 
 
-export function Application({ route }: { route: string }) {
+export function Application({ route, id, creating = false }: { route: string; id?: string; creating?: boolean }) {
   const router = useRouter();
   const [session, setSession] = useState<Session | null>();
   const [error, setError] = useState('');
@@ -155,7 +163,7 @@ export function Application({ route }: { route: string }) {
       </Button>
       <Button variant="ghost" className="search-command" onClick={event => openOverlay('command', event.currentTarget)}><Search size={16} /><span className="search-label">Find a page…</span><kbd aria-hidden="true">Ctrl K</kbd></Button>
       <nav className="sidebar-nav" aria-label="Primary">
-        {['Workspace', 'People', 'Settings'].map(group => <div className="nav-group" key={group}><p>{group}</p>
+        {['Workspace', 'Procurement', 'People', 'Settings'].map(group => <div className="nav-group" key={group}><p>{group}</p>
           {allowed.filter(item => item.group === group).map(({ route: key, title, icon: Icon }) => <Link className={'nav-link' + (route === key ? ' selected' : '')} href={workspacePath(key)} key={key} onClick={() => setMobileOpen(false)} aria-current={route === key ? 'page' : undefined} aria-label={title}><Icon size={17} /><span>{title}</span></Link>)}
         </div>)}
       </nav>
@@ -175,6 +183,7 @@ export function Application({ route }: { route: string }) {
           route === 'dashboard' ? <Dashboard key={base} base={base} name={organization.name} firstName={session.user.name.split(' ')[0]} manager={manager} /> :
           route === 'roles' ? <Roles roles={roles} manager={manager} /> :
           route === 'settings' || route === 'profile' ? <Preferences key={base + route} base={base} route={route} organization={organization} user={session.user} refresh={refresh} /> :
+          procurementSections.includes(route) ? <Procurement key={base + route} base={base} route={route} id={id} creating={creating} /> :
           <Directory key={base + route} base={base} route={route} roles={roles} />}
       </main>
     </div>

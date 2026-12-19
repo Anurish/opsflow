@@ -1,0 +1,85 @@
+.proc-back { display:inline-flex; align-items:center; gap:6px; margin-bottom:12px; }
+.proc-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:start; }
+.proc-request-layout { grid-template-columns:minmax(0,3fr) minmax(285px,2fr); }
+.proc-stack,.proc-panel { display:grid; gap:14px; min-width:0; }
+.proc-panel { padding:16px; }
+.proc-panel h2,.proc-panel h3 { margin:0; }
+.proc-facts { display:grid; gap:10px; margin:0; }
+.proc-facts dt,.proc-caption { color:var(--muted); font-size:12px; }
+.proc-facts dd { margin:2px 0 0; font-weight:600; overflow-wrap:anywhere; }
+.proc-caption { display:block; overflow-wrap:anywhere; }
+.proc-copy,.proc-comment { white-space:pre-wrap; overflow-wrap:anywhere; }
+.proc-info-list { display:grid; gap:10px; }
+.proc-info-list li { display:grid; gap:2px; overflow-wrap:anywhere; }
+.proc-info-list li + li { border-top:1px solid var(--line); padding-top:10px; }
+.procurement-success { background:var(--wash); color:var(--accent); }
+.procurement-pending { background:var(--warm-wash); color:var(--warm); }
+.procurement-danger { background:var(--danger-wash); color:var(--danger); }
+.proc-number,.proc-facts dd { font-variant-numeric:tabular-nums; }
+.proc-available { color:var(--accent); font-weight:650; }
+.proc-actions { width:1%; }
+.procurement-list td:first-child { overflow-wrap:anywhere; }
+.proc-filter-input { max-width:150px; min-height:37px; font-size:13px; }
+.proc-editor { max-width:970px; }
+.procurement-form textarea { display:block; width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--input-line); border-radius:7px; padding:8px 10px; font:inherit; resize:vertical; }
+.procurement-form textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.procurement-form .form-fields { padding:0; border:0; min-width:0; margin:0; }
+.proc-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.proc-form-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.proc-form-grid > *, .proc-line-editor > * { min-width:0; }
+.procurement-form .field span { overflow-wrap:anywhere; }
+.procurement-form h3,.proc-panel h3 { font-size:14px; }
+.currency-input { text-transform:uppercase; }
+.proc-fieldset { min-width:0; margin:0; border:1px solid var(--line); border-radius:7px; padding:12px; }
+.proc-fieldset > legend { padding:0 4px; font-weight:650; color:var(--muted); font-size:12px; }
+.proc-section-head,.proc-inline { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.proc-section-head { justify-content:space-between; }
+.proc-picker { display:grid; justify-items:start; gap:8px; min-width:0; }
+.proc-picker-body { width:100%; border:1px solid var(--line); border-radius:7px; padding:10px; display:grid; gap:6px; }
+.proc-choices li + li { border-top:1px solid var(--line); }
+.proc-choices button { display:flex; width:100%; text-align:left; justify-content:flex-start; overflow-wrap:anywhere; }
+.proc-choices small { display:block; color:var(--muted); }
+.proc-tokens { display:flex; flex-wrap:wrap; gap:6px; }
+.proc-tokens li { display:inline-flex; align-items:center; gap:3px; padding-left:8px; border:1px solid var(--line); border-radius:7px; }
+.proc-tokens button { min-height:28px; }
+.proc-line-editor { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.2fr) auto; gap:10px; align-items:end; overflow-wrap:anywhere; }
+.proc-run + .proc-run { border-top:1px solid var(--line); padding-top:12px; }
+.proc-timeline { display:grid; gap:0; margin:12px 0; padding:0; list-style:none; }
+.proc-timeline li { position:relative; display:grid; grid-template-columns:27px minmax(0,1fr); gap:9px; padding-bottom:14px; }
+.proc-timeline li:last-child { padding-bottom:0; }
+.proc-timeline li:not(:last-child)::before { content:""; position:absolute; left:13px; width:1px; top:26px; bottom:0; background:var(--line); }
+.proc-stage-icon { display:grid; place-items:center; width:27px; height:27px; border-radius:7px; background:var(--subtle); color:var(--muted); }
+.proc-stage-icon.procurement-pending { color:var(--warm); background:var(--warm-wash); }
+.proc-comment { margin-top:5px; padding:6px 8px; border-radius:7px; background:var(--subtle); font-size:13px; }
+.proc-snapshot { padding:8px 10px; border:1px solid var(--line); border-radius:7px; overflow-wrap:anywhere; }
+.proc-snapshot summary { cursor:pointer; font-weight:600; }
+.proc-snapshot > * + * { margin-top:6px; }
+.proc-snapshot li { padding:2px 0; }
+.proc-line-table td:first-child { min-width:0; overflow-wrap:anywhere; }
+.proc-line-table td:last-child { white-space:nowrap; }
+.proc-notifications li { padding:12px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.proc-notifications li:last-child { border-bottom:0; }
+@media(max-width:1250px) {
+  .proc-request-layout { grid-template-columns:minmax(0,1fr); }
+  .procurement-list .wide-column { display:none; }
+  .procurement-list .mobile-summary { display:flex; flex-wrap:wrap; align-items:center; gap:3px 8px; color:var(--muted); font-size:12px; padding-top:3px; }
+  .procurement-list .proc-compact-balances { display:grid; gap:3px 10px; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); }
+  .proc-compact-balances dt,.proc-compact-balances dd { margin:0; }
+  .proc-compact-balances dd { color:var(--ink); font-variant-numeric:tabular-nums; }
+}
+@media(max-width:720px) {
+  .proc-layout { grid-template-columns:minmax(0,1fr); }
+  .proc-form-grid.three,.proc-line-editor { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .proc-line-editor > div:first-child { grid-column:1 / -1; }
+}
+@media(max-width:585px) {
+  .proc-line-table .wide-column { display:none; }
+  .proc-line-table .mobile-summary { display:block; font-size:12px; color:var(--muted); }
+  .proc-filter-input { flex:1 1 120px; max-width:100%; }
+  .procurement-list td:first-child { min-width:0; }
+  .proc-form-grid.three { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:390px) {
+  .proc-form-grid,.proc-line-editor { grid-template-columns:minmax(0,1fr); }
+  .proc-compact-balances { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
