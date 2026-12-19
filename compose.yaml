@@ -25,7 +25,7 @@ services:
       retries: 12
   mail:
     image: axllent/mailpit:v1.27
-    ports: ["127.0.0.1:8025:8025"]
+    ports: ["${MAIL_PORT_PUBLISH:-127.0.0.1:8025}:8025"]
     environment:
       MP_DATABASE: /data/mailpit.db
       MP_MAX_MESSAGES: 500
@@ -53,7 +53,7 @@ services:
       METRICS_HOST: 0.0.0.0
       OTEL_SERVICE_NAME: opsflow-api
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-}
-    ports: ["127.0.0.1:4000:4000"]
+    ports: ["${API_PORT_PUBLISH:-127.0.0.1:4000}:4000"]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -67,7 +67,7 @@ services:
     build:
       context: .
       target: web
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["${WEB_PORT_PUBLISH:-127.0.0.1:3000}:3000"]
     depends_on:
       api: { condition: service_healthy }
     healthcheck:

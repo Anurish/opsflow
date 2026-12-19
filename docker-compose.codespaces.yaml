@@ -1,21 +1,9 @@
 services:
-  db:
-    ports: []
-  redis:
-    ports: []
-  mail:
-    ports: []
   api:
     environment:
       APP_ORIGIN: ${APP_ORIGIN}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       METRICS_ENABLED: ${METRICS_ENABLED:-false}
-    ports: []
   web:
     environment:
       APP_ORIGIN: ${APP_ORIGIN}
-    ports: ["3000:3000"]
-  prometheus:
-    ports: []
-  grafana:
-    ports: []
