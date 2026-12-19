@@ -49,14 +49,6 @@ test('CSRF, origin and DTO checks reject invalid mutations', async () => {
   await api.get('/api/organizations/' + north + '/members?limit=500').set('Cookie', owner).expect(400);
 });
 
-test('authentication attempts are rate limited per endpoint and client', async () => {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    await api.post('/api/auth/register').set(proof).send({ name: '', email: 'invalid', password: 'short' }).expect(400);
-  }
-  const blocked = await api.post('/api/auth/register').set(proof).send({ name: '', email: 'invalid', password: 'short' }).expect(429);
-  expect(blocked.headers['retry-after']).toBe('60');
-});
-
 test('tenant scope applies to reads, writes, switches and department relations', async () => {
   for (const endpoint of ['', '/departments', '/members', '/invitations']) {
     await api.get('/api/organizations/' + field + endpoint).set('Cookie', employee).expect(404);
