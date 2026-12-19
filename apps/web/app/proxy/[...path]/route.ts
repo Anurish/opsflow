@@ -4,10 +4,11 @@ type Context = { params: Promise<{ path: string[] }> };
 const mutationMethods = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 async function forward(request: NextRequest, context: Context) {
-  const origin = process.env.APP_ORIGIN;
-  if (!origin) return Response.json({ message: 'The application is not configured.' }, { status: 503 });
+  const apiOrigin = process.env.APP_ORIGIN;
+  if (!apiOrigin) return Response.json({ message: 'The application is not configured.' }, { status: 503 });
+  const browserOrigin = request.nextUrl.origin;
   if (mutationMethods.has(request.method) &&
-      (request.headers.get('origin') !== origin || request.headers.get('x-opsflow-request') !== '1')) {
+      (request.headers.get('origin') !== browserOrigin || request.headers.get('x-opsflow-request') !== '1')) {
     return Response.json({ message: 'This request did not originate from OpsFlow.' }, { status: 403 });
   }
 
@@ -15,7 +16,7 @@ async function forward(request: NextRequest, context: Context) {
   const base = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
   const target = new URL('/api/' + path.map(encodeURIComponent).join('/') + request.nextUrl.search, base);
   const headers = new Headers(request.headers);
-  headers.set('origin', origin);
+  headers.set('origin', apiOrigin);
   headers.delete('host');
   headers.delete('content-length');
   headers.delete('connection');
