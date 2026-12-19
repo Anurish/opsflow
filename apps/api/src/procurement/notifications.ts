@@ -105,6 +105,7 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
       ]);
       return { ...result(items.map(item => ({ eventId: item.eventId, createdAt: item.createdAt, readAt: item.readAt,
         requisitionId: item.event.audit.entity === 'requisition' ? item.event.audit.entityId : null,
+        ...(item.event.audit.entity === 'invoice' ? { invoiceId: item.event.audit.entityId } : {}),
         ...(item.event.audit.entity === 'purchase_order' ? { purchaseOrderId: item.event.audit.entityId } : {}),
         ...(item.event.audit.entity === 'inventory_item' ? { inventoryItemId: item.event.audit.entityId } : {}),
         action: item.event.requesterId !== userId && item.event.stageId ? 'approval_required' : item.event.audit.action

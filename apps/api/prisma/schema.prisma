@@ -47,6 +47,7 @@ model Organization {
   procurementAudit ProcurementAudit[]
   warehouses       Warehouse[]
   orderCounter     PurchaseOrderCounter?
+  matchingPolicies MatchingPolicy[]
 }
 
 model Department {
@@ -170,6 +171,7 @@ model Supplier {
   catalogue      CatalogueSupplier[]
   requisitions   Requisition[]
   orders         PurchaseOrder[]
+  invoices       SupplierInvoice[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, nameKey])
@@ -465,6 +467,7 @@ model PurchaseOrder {
   issuedAt       DateTime?
   lines          PurchaseOrderLine[]
   receipts       GoodsReceipt[]
+  invoices       SupplierInvoice[]
 
   @@unique([organizationId, id])
   @@unique([organizationId, requisitionId])
@@ -476,23 +479,26 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderLine {
-  organizationId String
-  orderId        String
-  position       Int
-  order          PurchaseOrder      @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict)
-  itemId         String
-  item           CatalogueItem      @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict)
-  name           String
-  sku            String
-  unit           String
-  stockTracked   Boolean
-  quantity       Decimal            @db.Decimal(13, 3)
-  unitPrice      Decimal            @db.Decimal(22, 4)
-  total          Decimal            @db.Decimal(22, 4)
-  accepted       Decimal            @default(0) @db.Decimal(13, 3)
-  damaged        Decimal            @default(0) @db.Decimal(13, 3)
-  rejected       Decimal            @default(0) @db.Decimal(13, 3)
-  receiptLines   GoodsReceiptLine[]
+  organizationId     String
+  orderId            String
+  position           Int
+  order              PurchaseOrder         @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict)
+  itemId             String
+  item               CatalogueItem         @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict)
+  name               String
+  sku                String
+  unit               String
+  stockTracked       Boolean
+  quantity           Decimal               @db.Decimal(13, 3)
+  unitPrice          Decimal               @db.Decimal(22, 4)
+  total              Decimal               @db.Decimal(22, 4)
+  accepted           Decimal               @default(0) @db.Decimal(13, 3)
+  damaged            Decimal               @default(0) @db.Decimal(13, 3)
+  rejected           Decimal               @default(0) @db.Decimal(13, 3)
+  receiptLines       GoodsReceiptLine[]
+  kind               CatalogueKind?
+  invoiceLines       SupplierInvoiceLine[]
+  serviceAcceptances ServiceAcceptance[]
 
   @@id([organizationId, orderId, position])
   @@index([organizationId, itemId])
@@ -587,4 +593,221 @@ model StockMovement {
 
   @@id([organizationId, operationId, warehouseId, itemId])
   @@index([organizationId, warehouseId, itemId])
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING_MATCHING
+  MATCHED
+  DISPUTED
+  APPROVED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+  REVERSED
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCESSFUL
+  FAILED
+}
+
+enum InvoicePostingKind {
+  RECOGNITION
+  REVERSAL
+}
+
+model MatchingPolicy {
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  currency       String       @db.Char(3)
+  priceTolerance Decimal      @db.Decimal(22, 4)
+  taxTolerance   Decimal      @db.Decimal(22, 4)
+  updatedAt      DateTime     @updatedAt
+
+  @@id([organizationId, currency])
+}
+
+model ServiceAcceptance {
+  id             String            @id @default(uuid())
+  organizationId String
+  orderId        String
+  position       Int
+  line           PurchaseOrderLine @relation(fields: [organizationId, orderId, position], references: [organizationId, orderId, position], onDelete: Restrict)
+  reference      String
+  referenceKey   String
+  quantity       Decimal           @db.Decimal(13, 3)
+  acceptedOn     DateTime          @db.Date
+  reason         String
+  actorId        String
+  createdAt      DateTime          @default(now())
+
+  @@unique([organizationId, orderId, position, referenceKey])
+  @@index([organizationId, orderId, createdAt])
+}
+
+model SupplierInvoice {
+  id              String                @id @default(uuid())
+  organizationId  String
+  orderId         String
+  supplierId      String
+  order           PurchaseOrder         @relation(fields: [organizationId, orderId], references: [organizationId, id], onDelete: Restrict)
+  supplier        Supplier              @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict)
+  number          String
+  numberKey       String
+  invoiceDate     DateTime              @db.Date
+  dueDate         DateTime              @db.Date
+  currency        String                @db.Char(3)
+  subtotal        Decimal               @db.Decimal(22, 4)
+  tax             Decimal               @db.Decimal(22, 4)
+  discount        Decimal               @db.Decimal(22, 4)
+  total           Decimal               @db.Decimal(22, 4)
+  paid            Decimal               @default(0) @db.Decimal(22, 4)
+  held            Decimal               @default(0) @db.Decimal(22, 4)
+  commitmentUsed  Decimal               @default(0) @db.Decimal(22, 4)
+  postingSequence Int?
+  status          InvoiceStatus         @default(DRAFT)
+  revision        Int                   @default(1)
+  createdBy       String
+  createdAt       DateTime              @default(now())
+  approvedAt      DateTime?
+  matchReport     Json?
+  reviewReason    String?
+  lines           SupplierInvoiceLine[]
+  attachments     InvoiceAttachment[]
+  postings        InvoicePosting[]
+  payments        SupplierPayment[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, orderId, id])
+  @@unique([organizationId, supplierId, numberKey])
+  @@unique([organizationId, orderId, postingSequence])
+  @@index([organizationId, orderId, status])
+  @@index([organizationId, status, dueDate])
+}
+
+model SupplierInvoiceLine {
+  organizationId String
+  orderId        String
+  invoiceId      String
+  position       Int
+  invoice        SupplierInvoice   @relation(fields: [organizationId, orderId, invoiceId], references: [organizationId, orderId, id], onDelete: Restrict)
+  orderLine      PurchaseOrderLine @relation(fields: [organizationId, orderId, position], references: [organizationId, orderId, position], onDelete: Restrict)
+  quantity       Decimal           @db.Decimal(13, 3)
+  unitPrice      Decimal           @db.Decimal(22, 4)
+  total          Decimal           @db.Decimal(22, 4)
+
+  @@id([organizationId, orderId, invoiceId, position])
+  @@index([organizationId, orderId, position])
+}
+
+model InvoiceAttachment {
+  id             String          @id @default(uuid())
+  organizationId String
+  invoiceId      String
+  invoice        SupplierInvoice @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+  objectKey      String          @unique
+  name           String
+  size           Int
+  createdAt      DateTime        @default(now())
+  privateObjects PrivateObject[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, objectKey])
+  @@index([organizationId, invoiceId])
+}
+
+model PrivateObject {
+  organizationId      String
+  key                 String
+  bytes               Bytes
+  createdAt           DateTime           @default(now())
+  attachment          InvoiceAttachment? @relation(fields: [invoiceAttachmentId], references: [id])
+  invoiceAttachmentId String?
+
+  @@id([organizationId, key])
+}
+
+model InvoicePosting {
+  organizationId   String
+  invoiceId        String
+  invoice          SupplierInvoice    @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+  kind             InvoicePostingKind
+  committedDelta   Decimal            @db.Decimal(22, 4)
+  expenditureDelta Decimal            @db.Decimal(22, 4)
+  actorId          String
+  reason           String
+  createdAt        DateTime           @default(now())
+
+  @@id([organizationId, invoiceId, kind])
+}
+
+model SupplierPayment {
+  id                String           @id @default(uuid())
+  organizationId    String
+  invoiceId         String
+  invoice           SupplierInvoice  @relation(fields: [organizationId, invoiceId], references: [organizationId, id], onDelete: Restrict)
+  requestKey        String
+  authorization     String
+  amount            Decimal          @db.Decimal(22, 4)
+  currency          String           @db.Char(3)
+  status            PaymentStatus    @default(PENDING)
+  simulationFailure Boolean
+  actorId           String
+  createdAt         DateTime         @default(now())
+  reconciledAt      DateTime?
+  attempts          PaymentAttempt[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, requestKey])
+  @@index([organizationId, invoiceId, createdAt])
+  @@index([organizationId, status, createdAt])
+}
+
+model PaymentAttempt {
+  id             String                @id @default(uuid())
+  organizationId String
+  paymentId      String
+  payment        SupplierPayment       @relation(fields: [organizationId, paymentId], references: [organizationId, id], onDelete: Restrict)
+  sequence       Int
+  reference      String                @unique
+  status         PaymentStatus         @default(PENDING)
+  reason         String
+  actorId        String
+  createdAt      DateTime              @default(now())
+  completedAt    DateTime?
+  simulator      SimulatorTransaction?
+  deliveries     PaymentWebhook[]
+
+  @@unique([organizationId, id])
+  @@unique([organizationId, paymentId, sequence])
+  @@index([status, createdAt])
+}
+
+model SimulatorTransaction {
+  organizationId String
+  attemptId      String
+  attempt        PaymentAttempt @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict)
+  reference      String         @unique
+  eventId        String         @unique @default(uuid())
+  amount         Decimal        @db.Decimal(22, 4)
+  currency       String         @db.Char(3)
+  status         PaymentStatus
+  createdAt      DateTime       @default(now())
+
+  @@id([organizationId, attemptId])
+  @@unique([organizationId, eventId])
+}
+
+model PaymentWebhook {
+  organizationId String
+  eventId        String
+  attemptId      String
+  attempt        PaymentAttempt @relation(fields: [organizationId, attemptId], references: [organizationId, id], onDelete: Restrict)
+  processedAt    DateTime       @default(now())
+
+  @@id([organizationId, eventId])
+  @@index([organizationId, attemptId])
 }

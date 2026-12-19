@@ -15,7 +15,7 @@ const orderFields = { id: true, requisitionId: true, number: true, issuerName: t
   warehouseId: true, shipToName: true, shipToAddress: true, departmentName: true, deliveryDate: true, currency: true,
   total: true, receivedValue: true, releasedValue: true, status: true, revision: true, issuedAt: true, createdAt: true } satisfies Prisma.PurchaseOrderSelect;
 const orderLine = { position: true, itemId: true, name: true, sku: true, unit: true, stockTracked: true,
-  quantity: true, unitPrice: true, total: true, accepted: true, damaged: true, rejected: true } satisfies Prisma.PurchaseOrderLineSelect;
+  quantity: true, unitPrice: true, total: true, accepted: true, damaged: true, rejected: true, kind: true, item: { select: { kind: true } } } satisfies Prisma.PurchaseOrderLineSelect;
 const orderWithLines = { ...orderFields, lines: { orderBy: { position: 'asc' }, select: orderLine } } satisfies Prisma.PurchaseOrderSelect;
 const orderActor = { approval: { select: { budgetId: true, requisition: { select: { requesterId: true } } } } };
 const receiptFields = { id: true, reference: true, receiptDate: true, warehouseId: true, warehouseName: true, receivedBy: true, notes: true,
@@ -51,7 +51,7 @@ async function verifyIssuable(tx: Tx, organizationId: string, supplierId: string
 }
 
 function presenter(item: Prisma.PurchaseOrderGetPayload<{ select: typeof orderWithLines }>) {
-  return { ...item, lines: item.lines.map(line => ({ ...line, outstanding: new Decimal(line.quantity).minus(processed(line)) })) };
+  return { ...item, lines: item.lines.map(line => ({ ...line, kind: line.kind ?? line.item.kind, outstanding: new Decimal(line.quantity).minus(processed(line)) })) };
 }
 
 @Injectable()
@@ -105,7 +105,9 @@ export class PurchaseOrders {
       const history = await tx.procurementAudit.findMany({ where: { organizationId, entity: 'purchase_order', entityId: id },
         select: { id: true, action: true, createdAt: true, details: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], take: 40 });
       const manage = managesRecords(actor.roles);
-      return { ...presenter(item), history, permissions: { issue: manage && item.status === 'DRAFT',
+      const serviceAcceptances = await tx.serviceAcceptance.findMany({ where: { organizationId, orderId: id }, take: 50,
+        select: { id: true, position: true, reference: true, quantity: true, acceptedOn: true, reason: true }, orderBy: { createdAt: 'desc' } });
+      return { ...presenter(item), history, serviceAcceptances, permissions: { acceptService: manage && Boolean(item.issuedAt) && item.status !== 'CANCELLED', issue: manage && item.status === 'DRAFT',
         close: manage && closeable(item.status), cancel: manage && cancellable(item.status), receive: canReceive(actor.roles) && receiving(item.status) } };
     });
   }
@@ -160,7 +162,7 @@ export class PurchaseOrders {
         deliveryDate: new Date(snapshot.deliveryDate), currency: snapshot.currency, total: approval.amount
       }, select: orderFields });
       await tx.purchaseOrderLine.createMany({ data: snapshot.lines.map(line => ({
-        ...line, organizationId, orderId: order.id, stockTracked: tracked.has(line.itemId)
+        ...line, organizationId, orderId: order.id, stockTracked: tracked.has(line.itemId), kind: items.find(item => item.id === line.itemId)?.kind
       })) });
       await audit(tx, organizationId, actorId, 'purchase_order', order.id, 'order_created', { number: order.number, requisitionId });
       return order;

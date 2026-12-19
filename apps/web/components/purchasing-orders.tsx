@@ -10,6 +10,7 @@ import { amount, day, requestLabel, timestamp, usePage, useRead, type Option } f
 import { ActionForm, Badge, fieldText, Load, Options, RecordList } from './procurement-ui';
 import { orderStatuses, type Eligible, type Order, type OrderDetail, type OrderStatus, type PurchasingContext, type Receipt, type Warehouse } from './purchasing-data';
 import { workspacePath } from './routes';
+import { ServiceAcceptance } from './service-acceptance';
 import { Button, Field, Modal, markDialogTrigger } from './ui';
 
 const route = workspacePath('purchase-orders');
@@ -91,7 +92,7 @@ function CreateOrder({ endpoint }: { endpoint: string }) {
 }
 
 const eventLabels: Record<string, string> = { order_created: 'Draft order created', order_issued: 'Order issued',
-  order_partially_received: 'Partial delivery confirmed', order_received: 'Final delivery confirmed', order_closed: 'Order closed', order_cancelled: 'Order cancelled' };
+  order_partially_received: 'Partial delivery confirmed', order_received: 'Final delivery confirmed', order_closed: 'Order closed', order_cancelled: 'Order cancelled', service_accepted: 'Service accepted' };
 const actions = { issue: 'Issue order', close: 'Close order', cancel: 'Cancel order', receive: 'Record goods receipt' } as const;
 type Action = keyof typeof actions;
 
@@ -115,7 +116,7 @@ function OrderScreen({ endpoint, id }: { endpoint: string; id: string }) {
       {order && <div className="proc-inline">
         {statusTag(order.status)}
         <a href={'/api' + path + '/pdf'} className="button button-neutral" download><Download size={15} /> Download PDF</a>
-        {(['issue', 'receive'] as const).map(value => order.permissions[value] && <Button key={value} variant="primary"
+        {(['issue', 'receive'] as const).map(value => order.permissions[value] && (value !== 'receive' || order.lines.some(line => line.kind !== 'SERVICE' && line.outstanding !== '0')) && <Button key={value} variant="primary"
           onClick={event => open(event, value)}>{actions[value]}</Button>)}
       </div>}
     </Heading>
@@ -148,6 +149,7 @@ function OrderScreen({ endpoint, id }: { endpoint: string; id: string }) {
           </li>)}</ol>
         </section>
       </div>
+      <div className="purchasing-receipts"><ServiceAcceptance endpoint={endpoint.replace(/\/purchasing$/, '/payables')} order={order} changed={retry} /></div>
       <ReceiptHistory path={path} revision={revision} />
       {action === 'receive' && <ReceiptEditor endpoint={endpoint} order={order} path={path} close={close} done={done} />}
       {action && action !== 'receive' && <Modal title={actions[action]} detail={action === 'close'
@@ -182,7 +184,7 @@ function ReceiptEditor({ endpoint, order, path, close, done }: {
 }) {
   const [warehouse, setWarehouse] = useState<Option | undefined>({ id: order.warehouseId, name: order.shipToName });
   const [requestKey] = useState(() => crypto.randomUUID());
-  const lines = order.lines.filter(line => line.outstanding !== '0');
+  const lines = order.lines.filter(line => line.kind !== 'SERVICE' && line.outstanding !== '0');
   const today = new Date().toISOString().slice(0, 10);
   return <Modal title="Record goods receipt" detail={order.number} onClose={close} side>
     <ActionForm label="Confirm receipt" close={close} save={async fields => {

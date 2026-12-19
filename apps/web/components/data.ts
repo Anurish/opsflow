@@ -23,12 +23,13 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown, signal?: AbortSignal): Promise<T> {
+  const multipart = data instanceof FormData;
   let response: Response;
   try {
     response = await fetch('/api' + path, {
       method, credentials: 'same-origin', signal, cache: 'no-store',
-      headers: method === 'GET' ? undefined : { 'Content-Type': 'application/json', 'X-OpsFlow-Request': '1' },
-      body: data === undefined ? undefined : JSON.stringify(data)
+      headers: method === 'GET' ? undefined : { ...(multipart ? {} : { 'Content-Type': 'application/json' }), 'X-OpsFlow-Request': '1' },
+      body: multipart ? data : data === undefined ? undefined : JSON.stringify(data)
     });
   } catch {
     throw new ApiError(0, 'Unable to connect to OpsFlow. Try again.');

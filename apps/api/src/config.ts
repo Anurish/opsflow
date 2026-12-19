@@ -14,7 +14,8 @@ const schema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default('OpsFlow <workspace@opsflow.local>'),
   GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional()
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  SIMULATOR_WEBHOOK_SECRET: z.string().min(32).or(z.literal('')).optional()
 }).superRefine((config, ctx) => {
   if (new URL(config.APP_ORIGIN).origin !== config.APP_ORIGIN) {
     ctx.addIssue({ code: 'custom', path: ['APP_ORIGIN'], message: 'Use an origin without a path or trailing slash' });

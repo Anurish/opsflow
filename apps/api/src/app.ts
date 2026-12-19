@@ -12,6 +12,7 @@ import { Database, Infrastructure, InfrastructureModule } from './infrastructure
 import { OrganizationsModule } from './organizations';
 import { ProcurementModule } from './procurement/module';
 import { PurchasingModule } from './purchasing/module';
+import { PayablesModule } from './payables/module';
 
 @ApiTags('Operations')
 @Controller('health')
@@ -28,7 +29,7 @@ class HealthController {
   }
 }
 
-@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule, PurchasingModule], controllers: [HealthController] })
+@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule, PurchasingModule, PayablesModule], controllers: [HealthController] })
 export class AppModule {}
 
 @Catch()
@@ -66,7 +67,10 @@ export function configure(app: INestApplication) {
     methods: ['GET', 'POST', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'X-OpsFlow-Request']
   });
   app.use(helmet({ contentSecurityPolicy: false, strictTransportSecurity: config.COOKIE_SECURE }));
-  app.use(json({ limit: '32kb' }));
+  const simulatorPath = '/api/payables/webhooks/simulator';
+  app.use(json({ limit: '32kb', verify: (request, _response, buffer) => {
+    if ((request as Request).path === simulatorPath) (request as Request & { simulatorRawBody?: Buffer }).simulatorRawBody = buffer;
+  } }));
   app.use(cookieParser());
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     const started = Date.now();
@@ -77,7 +81,7 @@ export function configure(app: INestApplication) {
       res.on('finish', () => log.log({ event: 'request.finished', requestId, method: req.method, status: res.statusCode, durationMs: Date.now() - started }));
     }
     const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-    if (mutation && (req.get('Origin') !== config.APP_ORIGIN || req.get('X-OpsFlow-Request') !== '1')) {
+    if (mutation && !(req.method === 'POST' && req.path === simulatorPath) && (req.get('Origin') !== config.APP_ORIGIN || req.get('X-OpsFlow-Request') !== '1')) {
       res.status(403).json({ message: 'This request did not originate from OpsFlow.' });
       return;
     }

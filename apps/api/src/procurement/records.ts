@@ -121,7 +121,10 @@ export class ProcurementRecords {
       const suppliers = await tx.supplier.findMany({ where: { organizationId, id: { in: supplierIds }, archivedAt: null }, select: { id: true } });
       if (suppliers.length !== supplierIds.length) throw new NotFoundException('A selected supplier is unavailable.');
       const previous = id ? await tx.catalogueItem.findUniqueOrThrow({ where: key(organizationId, id),
-        select: { stockTracked: true, unit: true } }) : null;
+        select: { stockTracked: true, unit: true, kind: true } }) : null;
+      if (id && previous?.kind !== input.kind && await tx.purchaseOrderLine.count({ where: { organizationId, itemId: id } })) {
+        throw new ConflictException('An ordered catalogue item cannot change between product and service.');
+      }
       const stockTracked = input.stockTracked ?? (input.kind === 'PRODUCT' && previous?.stockTracked === true);
       if (stockTracked && input.kind !== 'PRODUCT') throw new ConflictException('Services cannot be tracked as stock.');
       if (id && previous?.stockTracked && (!stockTracked || input.unit !== previous.unit)) {

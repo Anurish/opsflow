@@ -208,6 +208,7 @@ function Timeline({ run }: { run: Run }) {
 const notices: Record<string, string> = {
   approval_required: 'Approval required', pending_approval: 'Request submitted', stage_approved: 'Approval stage completed',
   order_issued: 'Purchase order issued', order_partially_received: 'Partial delivery confirmed', order_received: 'Final delivery confirmed',
+  invoice_disputed: 'Invoice discrepancy', payment_successful: 'Simulated payment settled', payment_failed: 'Simulated payment failed',
   order_closed: 'Purchase order closed', order_cancelled: 'Purchase order cancelled', low_stock: 'Low-stock alert',
   approved: 'Request approved', rejected: 'Request rejected', changes_requested: 'Changes requested', cancelled: 'Request cancelled'
 };
@@ -232,6 +233,7 @@ export function Notifications({ endpoint }: { endpoint: string }) {
         {!data.items.length ? <Empty title="No notifications yet" detail="Request updates and new approvals will appear here." /> :
           <ul className="proc-notifications">{data.items.map(item => <li key={item.eventId}>
             <div><Link className="text-link" href={item.purchaseOrderId ? workspacePath('purchase-orders') + '?id=' + item.purchaseOrderId
+              : item.invoiceId ? workspacePath('supplier-invoices') + '?id=' + item.invoiceId
               : item.inventoryItemId ? workspacePath('inventory') + '?low=1&item=' + item.inventoryItemId
                 : item.requisitionId ? requestPath(item.requisitionId) : workspacePath('notifications')}>{notices[item.action] ?? 'Request updated'}</Link>
               <span className="proc-caption">{item.requisitionId && requestLabel(item.requisitionId) + ' \u00b7 '}{timestamp(item.createdAt)}</span></div>

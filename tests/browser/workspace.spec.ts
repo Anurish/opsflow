@@ -140,7 +140,7 @@ test('switches organizations and manages a new department, invitation and employ
   await expect(employee).toContainText('Finance Officer');
   await page.keyboard.press('Control+k');
   await page.getByRole('dialog').getByRole('textbox', { name: 'Search pages' }).fill('Overview');
-  await page.getByRole('dialog').getByRole('link', { name: 'Overview' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Overview', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back, Maya' })).toBeVisible();
 });
 
@@ -258,7 +258,7 @@ test('protects old and new workspace links and restores the destination after si
   await expect(page).toHaveURL(origin + '/app/employees?source=bookmark');
   await expect(page.getByRole('heading', { name: 'Employees' })).toBeVisible();
   await expect(page.getByRole('table')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Overview' }).click();
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Overview', exact: true }).click();
   await expect(page).toHaveURL(origin + '/app');
 
   await page.goto('/');

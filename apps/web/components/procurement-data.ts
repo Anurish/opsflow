@@ -28,7 +28,7 @@ export type Run = { round: number; submittedAt: string; resolvedAt: string | nul
   workflow: { version: number }; stages: Stage[]; snapshot: Snapshot };
 export type RequestDetail = RequestRow & { justification: string; lines: Line[]; submissions: Run[];
   permissions: { edit: boolean; submit: boolean; cancel: boolean; decide: string | null } };
-export type Notice = { eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string | null; purchaseOrderId?: string; inventoryItemId?: string };
+export type Notice = { eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string | null; purchaseOrderId?: string; inventoryItemId?: string; invoiceId?: string };
 
 export const statuses: Record<Status, string> = {
   DRAFT: 'Draft', SUBMITTED: 'Submitted', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved',

@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { Application } from '../../components/application';
-import { procurementSections, purchasingSections, workspacePath, workspaceSections } from '../../components/routes';
+import { payablesSections, procurementSections, purchasingSections, workspacePath, workspaceSections } from '../../components/routes';
 
 const accountRoutes = ['login', 'register', 'verify', 'forgot', 'reset', 'invite'];
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -13,6 +13,10 @@ export default async function Page({ params, searchParams }: {
   const { route } = await params;
   const [first, second] = route;
   if (first === 'app' && route.length <= 2 && (!second || workspaceSections.includes(second))) {
+    if (second && payablesSections.includes(second)) {
+      const query = await searchParams;
+      return <Application route={second} id={uuidParam(query.id)} creating={query.new === '1'} overdue={query.overdue === '1'} />;
+    }
     if (second && purchasingSections.includes(second)) {
       const query = await searchParams;
       return <Application route={second} id={uuidParam(query.id)} creating={query.new === '1'} purchasingQuery={{

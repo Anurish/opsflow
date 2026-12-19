@@ -10,10 +10,11 @@ export type Order = { id: string; requisitionId: string; number: string; supplie
   warehouseId: string; shipToName: string; shipToAddress: string; paymentTerms: string; total: string; receivedValue: string; releasedValue: string;
   currency: string; status: OrderStatus; revision: number; createdAt: string; issuedAt: string | null };
 export type Eligible = { id: string; supplier: Option; department: Option; requesterName: string; currency: string; total: string; deliveryDate: string };
-export type OrderLine = { position: number; name: string; sku: string; unit: string; stockTracked: boolean; quantity: string; unitPrice: string;
+export type OrderLine = { position: number; name: string; sku: string; unit: string; stockTracked: boolean; kind: 'PRODUCT' | 'SERVICE'; quantity: string; unitPrice: string;
   total: string; accepted: string; damaged: string; rejected: string; outstanding: string };
 export type OrderDetail = Order & { lines: OrderLine[];
-  permissions: { issue: boolean; close: boolean; cancel: boolean; receive: boolean };
+  permissions: { issue: boolean; close: boolean; cancel: boolean; receive: boolean; acceptService: boolean };
+  serviceAcceptances: { id: string; position: number; reference: string; acceptedOn: string; quantity: string; reason: string }[];
   history: { id: string; action: string; createdAt: string; details: { reason?: string; reference?: string } }[] };
 export type Receipt = { id: string; reference: string; receiptDate: string; createdAt: string; receivedBy: string; warehouseName: string; notes: string;
   lines: { position: number; accepted: string; damaged: string; rejected: string; orderLine: Pick<OrderLine, 'name' | 'sku' | 'unit' | 'stockTracked'> }[] };

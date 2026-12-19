@@ -1,6 +1,6 @@
 # OpsFlow
 
-OpsFlow is a multi-tenant workspace for enterprise procure-to-pay operations. The workspace includes accounts, organization administration, supplier and catalogue management, department budgets, purchase requisitions, configurable approval workflows, purchase orders, warehouse receiving, and inventory.
+OpsFlow is a multi-tenant workspace for enterprise procure-to-pay operations. The workspace includes accounts, organization administration, supplier and catalogue management, department budgets, purchase requisitions, configurable approval workflows, purchase orders, warehouse receiving, inventory, supplier invoicing, and simulated settlements.
 
 ## Run locally
 
@@ -15,12 +15,12 @@ Use `docker compose ps` and `/api/health` to inspect readiness. Named volumes ho
 
 ## Development and checks
 
-Run `npm ci`, `npm run generate`, `npm run lint`, `npm run typecheck`, and `npm run build`. With the seeded Docker stack running and `DEMO_PASSWORD` in the host shell, run `npm test` and `npm run test:browser`. Install Chromium with `npx playwright install chromium`. `node tests/restart.mjs` restarts the local Compose services and verifies persistence. Run `npx tsx tests/purchasing-restart.ts` to check sessions, procurement records, and inventory across a Compose restart. Browser screenshots default to `test-results/screenshots`. See the [Phase 1 acceptance record](docs/phase-1-acceptance.md), [Phase 2 acceptance record](docs/phase-2-acceptance.md) and [procurement configuration guide](docs/phase-2-procurement.md). For purchasing and inventory, see the [Phase 3 guide](docs/phase-3-purchasing.md) and [acceptance report](docs/phase-3-acceptance.md).
+Run `npm ci`, `npm run generate`, `npm run lint`, `npm run typecheck`, and `npm run build`. With the seeded Docker stack running, set `DEMO_PASSWORD` in the host test process. For the signed replay test, use the same locally generated `SIMULATOR_WEBHOOK_SECRET` in Compose and the host test process. Run `npm test` and `npm run test:browser`. Install Chromium with `npx playwright install chromium`. `node tests/restart.mjs` restarts the local Compose services and verifies persistence. Run `npx tsx tests/payables-restart.ts` to check sessions, procurement, inventory, and payable records across a Compose restart. Browser screenshots default to `test-results/screenshots`. See the [Phase 1 acceptance record](docs/phase-1-acceptance.md), [Phase 2 acceptance record](docs/phase-2-acceptance.md) and [procurement configuration guide](docs/phase-2-procurement.md). For purchasing and inventory, see the [Phase 3 guide](docs/phase-3-purchasing.md) and [acceptance report](docs/phase-3-acceptance.md). See the [Phase 4 guide](docs/phase-4-payables.md) and [acceptance report](docs/phase-4-acceptance.md) for accounts payable and local simulation.
 
 ## Architecture
 
 - `apps/web` contains the Next.js App Router frontend, customized shadcn-style components using Radix, shared interaction patterns, and the same-origin REST proxy.
-- `apps/api` contains the NestJS authentication, organization, procurement, and purchasing modules, request validation, structured logging, Swagger, Prisma, and BullMQ workers for account email and procurement notifications.
+- `apps/api` contains the NestJS authentication, organization, procurement, purchasing, and accounts payable modules, request validation, structured logging, Swagger, Prisma, and BullMQ workers for account email and procurement notifications.
 - PostgreSQL models global users, one-time account tokens, revocable sessions, and tenant-scoped organizations, memberships, departments, and invitations. Composite membership and department keys enforce organization boundaries. A partial unique index protects the organization owner slot. Transactional services use serializable isolation with bounded retries for concurrent changes.
 - Mutations require the configured browser Origin and `X-OpsFlow-Request: 1`. Cookies are HTTP-only and SameSite=Lax. Passwords use scrypt, bearer credentials are stored as hashes, and Redis enforces throttling for authentication requests. Session rotation checks current expiry on bootstrap, and password reset revokes all sessions. Verification requires the registration password to prevent activation of a password chosen by another person.
 - The [design system](docs/design-system.md) and [phase rules](AGENTS.md) apply to all future changes.

@@ -48,6 +48,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-OpsFlow <workspace@opsflow.local>}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SIMULATOR_WEBHOOK_SECRET: ${SIMULATOR_WEBHOOK_SECRET:-}
     ports: ["127.0.0.1:4000:4000"]
     depends_on:
       db: { condition: service_healthy }
