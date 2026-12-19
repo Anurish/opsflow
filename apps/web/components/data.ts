@@ -26,7 +26,7 @@ export async function api<T>(path: string, method = 'GET', data?: unknown, signa
   const multipart = data instanceof FormData;
   let response: Response;
   try {
-    response = await fetch('/api' + path, {
+    response = await fetch('/proxy' + path, {
       method, credentials: 'same-origin', signal, cache: 'no-store',
       headers: method === 'GET' ? undefined : { ...(multipart ? {} : { 'Content-Type': 'application/json' }), 'X-OpsFlow-Request': '1' },
       body: multipart ? data : data === undefined ? undefined : JSON.stringify(data)

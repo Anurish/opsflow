@@ -67,6 +67,8 @@ services:
     build:
       context: .
       target: web
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
     ports: ["${WEB_PORT_PUBLISH:-127.0.0.1:3000}:3000"]
     depends_on:
       api: { condition: service_healthy }
