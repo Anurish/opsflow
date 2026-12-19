@@ -207,6 +207,8 @@ function Timeline({ run }: { run: Run }) {
 
 const notices: Record<string, string> = {
   approval_required: 'Approval required', pending_approval: 'Request submitted', stage_approved: 'Approval stage completed',
+  order_issued: 'Purchase order issued', order_partially_received: 'Partial delivery confirmed', order_received: 'Final delivery confirmed',
+  order_closed: 'Purchase order closed', order_cancelled: 'Purchase order cancelled', low_stock: 'Low-stock alert',
   approved: 'Request approved', rejected: 'Request rejected', changes_requested: 'Changes requested', cancelled: 'Request cancelled'
 };
 
@@ -220,7 +222,7 @@ export function Notifications({ endpoint }: { endpoint: string }) {
   const data = result?.data;
 
   return <>
-    <Heading title="Notifications" detail="Purchase request updates and approval assignments.">
+    <Heading title="Notifications" detail="Approval assignments, deliveries and inventory alerts.">
       <Button onClick={() => setReload(reload + 1)}>Refresh</Button>
     </Heading>
     <ErrorBox message={error} />
@@ -229,8 +231,10 @@ export function Notifications({ endpoint }: { endpoint: string }) {
         <div className="panel-heading"><p aria-live="polite">{data.unread} unread</p></div>
         {!data.items.length ? <Empty title="No notifications yet" detail="Request updates and new approvals will appear here." /> :
           <ul className="proc-notifications">{data.items.map(item => <li key={item.eventId}>
-            <div><Link className="text-link" href={requestPath(item.requisitionId)}>{notices[item.action] ?? 'Request updated'}</Link>
-              <span className="proc-caption">{requestLabel(item.requisitionId)} · {timestamp(item.createdAt)}</span></div>
+            <div><Link className="text-link" href={item.purchaseOrderId ? workspacePath('purchase-orders') + '?id=' + item.purchaseOrderId
+              : item.inventoryItemId ? workspacePath('inventory') + '?low=1&item=' + item.inventoryItemId
+                : item.requisitionId ? requestPath(item.requisitionId) : workspacePath('notifications')}>{notices[item.action] ?? 'Request updated'}</Link>
+              <span className="proc-caption">{item.requisitionId && requestLabel(item.requisitionId) + ' \u00b7 '}{timestamp(item.createdAt)}</span></div>
             {item.readAt ? <Badge>Read</Badge> : <Button disabled={Boolean(busy)} onClick={async () => {
               setBusy(item.eventId); setError('');
               try { await api(path + '/' + item.eventId + '/read', 'POST'); setReload(reload + 1); }

@@ -24,7 +24,7 @@ export const supplierInput = z.strictObject({
 });
 export const catalogueInput = z.strictObject({
   sku: label.toUpperCase(), name: label, kind: z.enum(CatalogueKind), category: label,
-  description, unit: label, unitPrice: money, currency, active: z.boolean(),
+  description, unit: label, unitPrice: money, currency, active: z.boolean(), stockTracked: z.boolean().optional(),
   supplierIds: z.array(id).max(30).refine(values => new Set(values).size === values.length, 'Choose each supplier once.')
 });
 export const budgetInput = z.strictObject({
@@ -64,7 +64,7 @@ export const supplierList = listInput.extend({
 });
 export const catalogueList = listInput.extend({
   kind: z.enum(CatalogueKind).optional(), active: z.enum(['true', 'false']).optional(),
-  supplierId: id.optional(), currency: currency.optional()
+  supplierId: id.optional(), currency: currency.optional(), stockTracked: z.enum(['true', 'false']).optional()
 });
 export const requestList = listInput.extend({ status: z.enum(RequisitionStatus).optional() });
 

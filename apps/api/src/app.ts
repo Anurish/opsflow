@@ -11,6 +11,7 @@ import { config } from './config';
 import { Database, Infrastructure, InfrastructureModule } from './infrastructure';
 import { OrganizationsModule } from './organizations';
 import { ProcurementModule } from './procurement/module';
+import { PurchasingModule } from './purchasing/module';
 
 @ApiTags('Operations')
 @Controller('health')
@@ -27,7 +28,7 @@ class HealthController {
   }
 }
 
-@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule], controllers: [HealthController] })
+@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule, PurchasingModule], controllers: [HealthController] })
 export class AppModule {}
 
 @Catch()

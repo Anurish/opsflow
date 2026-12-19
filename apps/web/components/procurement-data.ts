@@ -11,7 +11,7 @@ export type Contact = { name: string; email: string; phone: string };
 export type Address = { label: string; street: string; city: string; region: string; postalCode: string; country: string };
 export type Supplier = SupplierRow & { taxIdentifier: string | null; paymentTerms: string; contacts: Contact[]; addresses: Address[] };
 export type Item = Option & { sku: string; kind: 'PRODUCT' | 'SERVICE'; category: string; description: string; unit: string;
-  unitPrice: string; currency: string; active: boolean; suppliers: { supplier: Option }[] };
+  unitPrice: string; currency: string; active: boolean; stockTracked: boolean; suppliers: { supplier: Option }[] };
 export type Budget = { id: string; departmentId: string; department: Option; label: string; currency: string; periodStart: string;
   periodEnd: string; allocated: string; reserved: string; committed: string; spent: string; available: string };
 export type Rule = { label: string; role: Role; scope: 'ORGANIZATION' | 'DEPARTMENT'; minimum: string };
@@ -28,7 +28,7 @@ export type Run = { round: number; submittedAt: string; resolvedAt: string | nul
   workflow: { version: number }; stages: Stage[]; snapshot: Snapshot };
 export type RequestDetail = RequestRow & { justification: string; lines: Line[]; submissions: Run[];
   permissions: { edit: boolean; submit: boolean; cancel: boolean; decide: string | null } };
-export type Notice = { eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string };
+export type Notice = { eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string | null; purchaseOrderId?: string; inventoryItemId?: string };
 
 export const statuses: Record<Status, string> = {
   DRAFT: 'Draft', SUBMITTED: 'Submitted', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved',

@@ -1,0 +1,10 @@
+.purchasing-tabs,.purchasing-receipts { margin:16px 0; }
+.purchasing-receipt-lines { margin-top:14px; }
+.proc-address { white-space:pre-line; overflow-wrap:anywhere; }
+.order-line-table td:first-child { min-width:160px; overflow-wrap:anywhere; }
+.order-line-table th:last-child,.order-line-table td:last-child { min-width:100px; }
+@media(max-width:585px) {
+  .order-line-table td:first-child { min-width:0; }
+  .order-line-table th:last-child { width:107px; }
+  .order-line-table td:last-child { overflow-wrap:anywhere; }
+}

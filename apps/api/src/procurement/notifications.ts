@@ -62,12 +62,17 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
   private async deliver({ organizationId, eventId }: EventKey) {
     await this.db.transaction(async tx => {
       const where = { organizationId_eventId: { organizationId, eventId } };
-      const event = await tx.procurementOutbox.findUniqueOrThrow({ where, select: { deliveredAt: true, stageId: true, requesterId: true } });
+      const event = await tx.procurementOutbox.findUniqueOrThrow({ where, select: { deliveredAt: true, stageId: true, requesterId: true, audience: true } });
       if (event.deliveredAt) return;
       const recipients = new Set<string>();
       if (event.requesterId && await tx.membership.findUnique({
         where: { organizationId_userId: { organizationId, userId: event.requesterId } }, select: { userId: true }
       })) recipients.add(event.requesterId);
+      if (event.audience.length) {
+        const members = await tx.membership.findMany({ where: { organizationId, roles: { hasSome: event.audience },
+          user: { verifiedAt: { not: null } } }, select: { userId: true } });
+        for (const member of members) recipients.add(member.userId);
+      }
       if (event.stageId) {
         const stage = await tx.approvalStage.findUnique({ where: key(organizationId, event.stageId), select: {
           scope: true, role: true, decision: true, run: { select: {
@@ -93,13 +98,15 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
       const [items, total, unread] = await Promise.all([
         tx.procurementNotification.findMany({ where, ...paginate(query), orderBy: [{ createdAt: 'desc' }, { eventId: 'asc' }],
           select: { eventId: true, createdAt: true, readAt: true, event: { select: {
-            stageId: true, requesterId: true, audit: { select: { action: true, entityId: true } }
+            stageId: true, requesterId: true, audit: { select: { action: true, entityId: true, entity: true } }
           } } } }),
         tx.procurementNotification.count({ where }),
         tx.procurementNotification.count({ where: { ...where, readAt: null } })
       ]);
       return { ...result(items.map(item => ({ eventId: item.eventId, createdAt: item.createdAt, readAt: item.readAt,
-        requisitionId: item.event.audit.entityId,
+        requisitionId: item.event.audit.entity === 'requisition' ? item.event.audit.entityId : null,
+        ...(item.event.audit.entity === 'purchase_order' ? { purchaseOrderId: item.event.audit.entityId } : {}),
+        ...(item.event.audit.entity === 'inventory_item' ? { inventoryItemId: item.event.audit.entityId } : {}),
         action: item.event.requesterId !== userId && item.event.stageId ? 'approval_required' : item.event.audit.action
       })), total, query), unread };
     });

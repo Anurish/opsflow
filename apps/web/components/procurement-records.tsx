@@ -52,7 +52,8 @@ export function Suppliers({ endpoint, context, id }: { endpoint: string; context
         <div><dt>Tax identifier</dt><dd>{supplier.taxIdentifier || '—'}</dd></div>
         <div><dt>Payment terms</dt><dd>{supplier.paymentTerms || '—'}</dd></div>
         <div><dt>Categories</dt><dd>{supplier.categories.join(', ') || '—'}</dd></div>
-      </dl>{mayEdit && <Button onClick={event => open(event, 'archive')}>Archive supplier</Button>}</section>
+      </dl><div className="proc-inline"><Link className="button button-neutral" href={workspacePath('purchase-orders') + '?supplier=' + supplier.id}>Purchase order history</Link>
+        {mayEdit && <Button onClick={event => open(event, 'archive')}>Archive supplier</Button>}</div></section>
       <div className="proc-stack">
         <section className="panel proc-panel"><h2>Contacts</h2>{supplier.contacts.length ? <ul className="proc-info-list">
           {supplier.contacts.map((contact, index) => <li key={index}><strong>{contact.name}</strong>
@@ -175,6 +176,7 @@ export function Catalogue({ endpoint, context }: { endpoint: string; context: Co
 }
 
 function ItemEditor({ item, editable, endpoint, close, done }: { item?: Item; editable: boolean; endpoint: string; close: () => void; done: () => void }) {
+  const [kind, setKind] = useState(item?.kind ?? 'PRODUCT');
   const [suppliers, setSuppliers] = useState<Option[]>(item?.suppliers.map(entry => entry.supplier) ?? []);
   return <Modal title={item?.name ?? 'New catalogue item'} detail={item ? item.sku : 'Create a product or service for purchase requests.'} onClose={close} side>
     {!editable && item ? <dl className="proc-facts">
@@ -184,19 +186,22 @@ function ItemEditor({ item, editable, endpoint, close, done }: { item?: Item; ed
       <div><dt>Suppliers</dt><dd>{suppliers.map(supplier => supplier.name).join(', ') || '—'}</dd></div>
     </dl> : <ActionForm label="Save catalogue item" close={close} save={async fields => {
       await api(endpoint + '/catalogue' + (item ? '/' + item.id : ''), item ? 'PATCH' : 'POST', {
-        ...Object.fromEntries(fields), active: fields.get('active') === 'true', supplierIds: suppliers.map(supplier => supplier.id)
+        ...Object.fromEntries(fields), active: fields.get('active') === 'true', stockTracked: fields.get('stockTracked') === 'true', supplierIds: suppliers.map(supplier => supplier.id)
       });
       done();
     }}>
       <Field label="Item name"><input name="name" defaultValue={item?.name} required maxLength={120} autoFocus /></Field>
       <div className="proc-form-grid">
         <Field label="SKU"><input name="sku" defaultValue={item?.sku} required maxLength={120} /></Field>
-        <Field label="Type"><select name="kind" defaultValue={item?.kind ?? 'PRODUCT'}><option value="PRODUCT">Product</option><option value="SERVICE">Service</option></select></Field>
+        <Field label="Type"><select name="kind" value={kind} onChange={event => setKind(event.target.value as Item['kind'])}><option value="PRODUCT">Product</option><option value="SERVICE">Service</option></select></Field>
         <Field label="Category"><input name="category" defaultValue={item?.category} required maxLength={120} /></Field>
         <Field label="Unit of measurement"><input name="unit" defaultValue={item?.unit} required maxLength={120} /></Field>
         <Field label="Estimated unit price"><AmountInput name="unitPrice" value={item?.unitPrice} /></Field>
         <CurrencyInput defaultValue={item?.currency} />
       </div>
+      {kind === 'PRODUCT' && <Field label="Inventory tracking"><select name="stockTracked" defaultValue={String(item?.stockTracked ?? false)}>
+        <option value="false">Non-stock product</option><option value="true">Track warehouse stock</option>
+      </select></Field>}
       <Field label="Description"><textarea name="description" rows={3} defaultValue={item?.description} maxLength={2000} /></Field>
       <Field label="Status"><select name="active" defaultValue={String(item?.active ?? true)}><option value="true">Active</option><option value="false">Inactive</option></select></Field>
       <div className="stack"><h3>Suppliers</h3><ul className="proc-tokens">{suppliers.map(supplier => <li key={supplier.id}>{supplier.name}

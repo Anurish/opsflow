@@ -18,7 +18,7 @@ export const available = (budget: { allocated: Prisma.Decimal; reserved: Prisma.
   budget.allocated.minus(budget.reserved).minus(budget.committed).minus(budget.spent);
 
 export async function audit(tx: Tx, organizationId: string, actorId: string, entity: string, entityId: string, action: string,
-  details: Prisma.InputJsonObject = {}, notification?: { requesterId?: string; stageId?: string }) {
+  details: Prisma.InputJsonObject = {}, notification?: { requesterId?: string; stageId?: string; audience?: Role[] }) {
   const event = await tx.procurementAudit.create({
     data: { organizationId, actorId, entity, entityId, action, details }, select: { id: true }
   });
@@ -28,7 +28,7 @@ export async function audit(tx: Tx, organizationId: string, actorId: string, ent
 const supplierSummary = { ...option, status: true, categories: true, archivedAt: true } satisfies Prisma.SupplierSelect;
 const supplierDetail = { ...supplierSummary, taxIdentifier: true, contacts: true, addresses: true, paymentTerms: true } satisfies Prisma.SupplierSelect;
 const catalogueFields = { ...option, sku: true, kind: true, category: true, description: true, unit: true, unitPrice: true,
-  currency: true, active: true, suppliers: { select: { supplier: { select: option } } } } satisfies Prisma.CatalogueItemSelect;
+  currency: true, active: true, stockTracked: true, suppliers: { select: { supplier: { select: option } } } } satisfies Prisma.CatalogueItemSelect;
 const budgetFields = { id: true, departmentId: true, department: { select: option }, label: true, currency: true,
   periodStart: true, periodEnd: true, allocated: true, committed: true, reserved: true, spent: true } satisfies Prisma.DepartmentBudgetSelect;
 const workflowFields = { id: true, departmentId: true, department: { select: option }, currency: true, version: true,
@@ -102,6 +102,7 @@ export class ProcurementRecords {
       await membership(tx, organizationId, actorId);
       const where: Prisma.CatalogueItemWhereInput = {
         organizationId, kind: query.kind, active: query.active === undefined ? undefined : query.active === 'true', currency: query.currency,
+        stockTracked: query.stockTracked === undefined ? undefined : query.stockTracked === 'true',
         suppliers: query.supplierId ? { some: { organizationId, supplierId: query.supplierId } } : undefined,
         OR: query.search ? [{ name: match(query.search) }, { sku: match(query.search) }, { category: match(query.search) }] : undefined
       };
@@ -119,7 +120,19 @@ export class ProcurementRecords {
       if (!managesRecords(actor.roles)) throw new ForbiddenException('You cannot manage catalogue items.');
       const suppliers = await tx.supplier.findMany({ where: { organizationId, id: { in: supplierIds }, archivedAt: null }, select: { id: true } });
       if (suppliers.length !== supplierIds.length) throw new NotFoundException('A selected supplier is unavailable.');
-      const data = { ...input, sku: input.sku.normalize('NFKC').toUpperCase() };
+      const previous = id ? await tx.catalogueItem.findUniqueOrThrow({ where: key(organizationId, id),
+        select: { stockTracked: true, unit: true } }) : null;
+      const stockTracked = input.stockTracked ?? (input.kind === 'PRODUCT' && previous?.stockTracked === true);
+      if (stockTracked && input.kind !== 'PRODUCT') throw new ConflictException('Services cannot be tracked as stock.');
+      if (id && previous?.stockTracked && (!stockTracked || input.unit !== previous.unit)) {
+        const [orders, movements] = await Promise.all([
+          tx.purchaseOrderLine.count({ where: { organizationId, itemId: id, stockTracked: true } }),
+          tx.stockMovement.count({ where: { organizationId, itemId: id } })
+        ]);
+        if (orders || movements) throw new ConflictException('This stock item already has order or movement history.');
+        if (!stockTracked) await tx.stockBalance.deleteMany({ where: { organizationId, itemId: id } });
+      }
+      const data = { ...input, stockTracked, sku: input.sku.normalize('NFKC').toUpperCase() };
       const item = id ? await tx.catalogueItem.update({ where: key(organizationId, id), data, select: { id: true } })
         : await tx.catalogueItem.create({ data: { organizationId, ...data }, select: { id: true } });
       await tx.catalogueSupplier.deleteMany({ where: { organizationId, itemId: item.id } });

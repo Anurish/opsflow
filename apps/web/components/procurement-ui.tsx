@@ -91,8 +91,8 @@ export function ActionForm({ save, children, label, close, danger }: {
   </form>;
 }
 
-export function Options<T extends Option>({ endpoint, label, select, describe, filters = {}, disabledIds = [] }: {
-  endpoint: string; label: string; select: (option: T) => void; describe?: (option: T) => string;
+export function Options<T extends { id: string; name?: string }>({ endpoint, label, select, title, describe, filters = {}, disabledIds = [] }: {
+  endpoint: string; label: string; select: (option: T) => void; title?: (option: T) => string; describe?: (option: T) => string;
   filters?: Record<string, string>; disabledIds?: string[];
 }) {
   const [open, setOpen] = useState(false);
@@ -107,7 +107,7 @@ export function Options<T extends Option>({ endpoint, label, select, describe, f
       {!data ? <Load error={view.result?.error} retry={() => setReload(reload + 1)} /> : <>
         {data.items.length ? <ul className="proc-choices">{data.items.map(option => <li key={option.id}>
           <Button disabled={disabledIds.includes(option.id)} variant="ghost" onClick={() => { select(option); setOpen(false); trigger.current?.focus(); }}>
-            <span><strong>{option.name}</strong>{describe && <small>{describe(option)}</small>}</span>
+            <span><strong>{title?.(option) ?? option.name}</strong>{describe && <small>{describe(option)}</small>}</span>
           </Button>
         </li>)}</ul> : <p className="muted">No matching {label.toLowerCase()}.</p>}
         {data.total > data.limit && <Pagination page={data.page} total={data.total} limit={data.limit} change={view.setPage} />}

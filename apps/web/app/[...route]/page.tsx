@@ -1,9 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
 import { Application } from '../../components/application';
-import { procurementSections, workspacePath, workspaceSections } from '../../components/routes';
+import { procurementSections, purchasingSections, workspacePath, workspaceSections } from '../../components/routes';
 
 const accountRoutes = ['login', 'register', 'verify', 'forgot', 'reset', 'invite'];
 type SearchParams = Record<string, string | string[] | undefined>;
+const uuidParam = (value: SearchParams[string]) => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value) ? value : undefined;
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ route: string[] }>;
@@ -12,9 +13,15 @@ export default async function Page({ params, searchParams }: {
   const { route } = await params;
   const [first, second] = route;
   if (first === 'app' && route.length <= 2 && (!second || workspaceSections.includes(second))) {
+    if (second && purchasingSections.includes(second)) {
+      const query = await searchParams;
+      return <Application route={second} id={uuidParam(query.id)} creating={query.new === '1'} purchasingQuery={{
+        supplierId: uuidParam(query.supplier), warehouseId: uuidParam(query.warehouse), itemId: uuidParam(query.item), low: query.low === '1'
+      }} />;
+    }
     if (second && procurementSections.includes(second)) {
       const query = await searchParams;
-      const id = typeof query.id === 'string' && /^[0-9a-f-]{36}$/i.test(query.id) ? query.id : undefined;
+      const id = uuidParam(query.id);
       return <Application route={second} id={id} creating={query.new === '1'} />;
     }
     return <Application route={second ?? 'dashboard'} />;

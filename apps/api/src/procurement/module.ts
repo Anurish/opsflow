@@ -1,32 +1,16 @@
-import { Body, CanActivate, Controller, createParamDecorator, Delete, ExecutionContext, Get, HttpCode, Injectable,
-  Module, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Module, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
-import type { Request } from 'express';
-import { AuthModule, AuthService } from '../auth';
+import { AuthModule } from '../auth';
+import { Actor, TenantSession, tenantUuid as uuid } from '../tenant-session';
 import { allocationInput, budgetInput, catalogueInput, catalogueList, decisionInput, draftInput, editInput, listInput,
   parse, requestList, revisionInput, supplierInput, supplierList, workflowInput } from './input';
 import { ProcurementNotifications } from './notifications';
 import { ProcurementRecords } from './records';
 import { Requisitions } from './requisitions';
 
-const uuid = new ParseUUIDPipe();
-type AuthenticatedRequest = Request & { procurementActor: string };
-
-@Injectable()
-class ProcurementSession implements CanActivate {
-  constructor(private readonly auth: AuthService) {}
-  async canActivate(context: ExecutionContext) {
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    request.procurementActor = (await this.auth.identify(request)).userId;
-    return true;
-  }
-}
-const Actor = createParamDecorator((_: unknown, context: ExecutionContext) =>
-  context.switchToHttp().getRequest<AuthenticatedRequest>().procurementActor);
-
 @ApiTags('Procurement records')
 @ApiCookieAuth()
-@UseGuards(ProcurementSession)
+@UseGuards(TenantSession)
 @Controller('organizations/:org/procurement')
 class RecordsController {
   constructor(private readonly records: ProcurementRecords) {}
@@ -95,7 +79,7 @@ class RecordsController {
 
 @ApiTags('Purchase requisitions')
 @ApiCookieAuth()
-@UseGuards(ProcurementSession)
+@UseGuards(TenantSession)
 @Controller('organizations/:org/procurement')
 class RequisitionsController {
   constructor(private readonly requests: Requisitions, private readonly notifications: ProcurementNotifications) {}
@@ -144,5 +128,5 @@ class RequisitionsController {
 }
 
 @Module({ imports: [AuthModule], controllers: [RecordsController, RequisitionsController],
-  providers: [ProcurementSession, ProcurementRecords, Requisitions, ProcurementNotifications] })
+  providers: [TenantSession, ProcurementRecords, Requisitions, ProcurementNotifications] })
 export class ProcurementModule {}
