@@ -1,0 +1,15 @@
+{
+  "name": "OpsFlow",
+  "dockerComposeFile": ["../compose.yaml", "../docker-compose.codespaces.yaml"],
+  "service": "web",
+  "workspaceFolder": "/workspaces/opsflow",
+  "forwardPorts": [3000, 4000, 8025],
+  "portsAttributes": {
+    "3000": { "label": "OpsFlow", "onAutoForward": "openBrowser", "visibility": "public" },
+    "4000": { "label": "API (internal)", "visibility": "private" },
+    "8025": { "label": "Mailpit (private)", "visibility": "private" }
+  },
+  "initializeCommand": "bash .devcontainer/initialize-codespaces.sh",
+  "postCreateCommand": "npm ci && npm run generate",
+  "remoteUser": "node"
+}

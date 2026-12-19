@@ -25,9 +25,12 @@ jobs:
         run: |
           db_password="$(openssl rand -hex 24)"
           demo_password="$(openssl rand -hex 24)"
+          simulator_secret="$(openssl rand -hex 32)"
           echo "::add-mask::$db_password"
           echo "::add-mask::$demo_password"
+          echo "::add-mask::$simulator_secret"
           echo "POSTGRES_PASSWORD=$db_password" > .env
+          echo "SIMULATOR_WEBHOOK_SECRET=$simulator_secret" >> .env
           echo "DEMO_PASSWORD=$demo_password" >> "$GITHUB_ENV"
       - name: Build production images and start services
         run: docker compose up -d --build --wait --wait-timeout 150
