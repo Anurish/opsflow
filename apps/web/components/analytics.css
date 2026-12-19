@@ -1,0 +1,70 @@
+.analytics-stack { display: grid; gap: 1rem; margin-bottom: 1rem; min-width: 0; }
+.analytics-section-heading { display: flex; align-items: start; justify-content: space-between; gap: .9rem; flex-wrap: wrap; }
+.analytics-section-heading h2, .analytics-panel h3 { margin: 0; letter-spacing: -.035em; }
+.analytics-section-heading h2 svg { margin-right: .4rem; vertical-align: -.15em; }
+.analytics-section-heading p, .analytics-panel-title p { margin: .3rem 0 0; font-size: .83rem; }
+.analytics-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; padding: .9rem; min-width: 0; overflow: visible; }
+.analytics-filters > label { flex: 0 1 auto; min-width: min(100%, 9.3rem); }
+.analytics-filters input, .analytics-filters select { min-width: 0; max-width: 100%; }
+.analytics-supplier { display: grid; gap: .42rem; position: relative; }
+.analytics-supplier > strong { font-size: .78rem; }
+.analytics-supplier > div, .analytics-exports { display: flex; flex-wrap: wrap; gap: .45rem; }
+.analytics-supplier .proc-picker-body { position: absolute; z-index: 4; min-width: 16rem; background: var(--surface); }
+.analytics-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
+.analytics-metric { position: relative; display: grid; gap: .65rem; padding: 1rem; min-width: 0; text-decoration: none; }
+.analytics-metric span { font-size: .8rem; color: var(--muted); }
+.analytics-metric strong { font-size: clamp(1.18rem, 2.5vw, 1.65rem); font-variant-numeric: tabular-nums; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.analytics-metric svg { position: absolute; top: .85rem; right: .7rem; color: var(--muted); }
+a.analytics-metric { padding-right: 1.8rem; }
+a.analytics-metric:hover { border-color: var(--accent); }
+.analytics-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: .8rem; min-width: 0; }
+.analytics-panel { padding: 1.1rem; min-width: 0; }
+.analytics-panel-title { padding-bottom: .75rem; border-bottom: 1px solid var(--line); margin-bottom: .75rem; }
+.analytics-chart, .analytics-currencies, .analytics-timeline, .analytics-legend { list-style: none; padding: 0; margin: 0; }
+.analytics-chart { display: grid; gap: .58rem; margin-top: .7rem; }
+.analytics-chart li { min-width: 0; display: grid; align-items: center; grid-template-columns: minmax(4rem, 1fr) minmax(3rem, 2fr) auto; gap: .55rem; font-size: .75rem; }
+.analytics-chart li strong { font-variant-numeric: tabular-nums; justify-self: end; }
+.analytics-chart-name { overflow-wrap: anywhere; }
+.analytics-chart-track { display: flex; gap: 1px; align-items: stretch; min-width: 0; background: var(--line); border-radius: .22rem; height: 1.05rem; }
+.analytics-bar { display: block; min-width: 2px; flex: 0 1 auto; border: none; border-radius: .2rem; position: relative; cursor: default; padding: 0; }
+.analytics-bar span { display: none; position: absolute; bottom: calc(100% + 5px); left: 0; z-index: 2; white-space: nowrap; border: 1px solid var(--line); border-radius: .35rem; padding: .25rem .5rem; background: var(--surface); color: var(--ink); box-shadow: 0 2px 12px #0002; }
+.analytics-bar:hover span, .analytics-bar:focus-visible span, .analytics-bar:focus span { display: block; }
+.analytics-chart-tools { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .55rem; }
+.analytics-chart-tools label { max-width: 11rem; }
+.analytics-unit, .analytics-legend { color: var(--muted); font-size: .76rem; }
+.analytics-legend { display: flex; gap: .4rem .75rem; flex-wrap: wrap; }
+.analytics-legend li { display: flex; align-items: center; gap: .25rem; }
+.analytics-legend i { display: inline-block; width: .55rem; height: .55rem; border-radius: .12rem; }
+.analytics-currencies { display: grid; gap: .65rem; }
+.analytics-currencies li { display: grid; grid-template-columns: minmax(5rem,auto) 1fr; gap: .75rem; align-items: start; padding-bottom: .55rem; border-bottom: 1px solid var(--line); }
+.analytics-currencies dl, .audit-details dl { margin: 0; }
+.analytics-currencies dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem,1fr)); gap: .4rem; }
+.analytics-currencies dt, .audit-details dt { color: var(--muted); font-size: .72rem; }
+.analytics-currencies dd, .audit-details dd { margin: .2rem 0 0; font-size: .8rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.analytics-timeline li { display: grid; grid-template-columns: 1.4rem 1fr auto; gap: .5rem; padding: .55rem 0; align-items: center; border-bottom: 1px solid var(--line); }
+.analytics-timeline li svg { color: var(--accent); }
+.analytics-timeline li div { display: grid; gap: .18rem; font-size: .86rem; }
+.analytics-timeline li span, .analytics-timeline time { color: var(--muted); font-size: .76rem; }
+.analytics-more { display: inline-flex; gap: .35rem; margin-top: .8rem; }
+.analytics-report-picker { display: flex; gap: .65rem; padding: .85rem; align-items: end; }
+.analytics-report-picker > svg { margin-bottom: .6rem; color: var(--accent); }
+.analytics-report-picker label { max-width: min(100%, 23rem); width: 100%; }
+.analytics-output .analytics-section-heading { padding: 1rem; }
+.analytics-output td, .analytics-output th { white-space: nowrap; }
+.analytics-error { font-size: .78rem; color: var(--danger); margin: .35rem 0 0; }
+.audit-details summary { cursor: pointer; }
+.audit-details > div, .audit-details > p { margin: .6rem 0 0; }
+.audit-details > p { font-size: .72rem; white-space: normal; overflow-wrap: anywhere; }
+.audit-details dl { display: grid; gap: .3rem; }
+.audit-details dl > div { display: flex; align-items: baseline; gap: .55rem; }
+.notification-bell { position: relative; }
+.notification-bell span { position: absolute; top: 0; right: 0; min-width: 1rem; border-radius: 1rem; text-align: center; padding: .1rem .22rem; color: white; background: #176353; font-size: .61rem; line-height: .85rem; }
+@media (max-width: 580px) {
+  .analytics-filters > label { flex: 1 1 8rem; }
+  .analytics-supplier .proc-picker-body { position: static; max-width: 100%; min-width: 0; }
+  .analytics-metrics { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+  .analytics-timeline li { grid-template-columns: 1.1rem 1fr; }
+  .analytics-timeline time { grid-column: 2; }
+  .analytics-chart { gap: .7rem; }
+  .analytics-bar span { left: auto; right: 0; }
+}

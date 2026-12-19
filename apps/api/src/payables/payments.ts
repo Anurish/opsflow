@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { outcomes } from '../observability/metrics';
+import { jobContext } from '../observability/tracing';
 import { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { Database } from '../infrastructure';
@@ -85,7 +87,7 @@ export class Payments {
   private async reserve(tx: Prisma.TransactionClient, organizationId: string, actorId: string, invoiceId: string, paymentId: string,
     amount: Prisma.Decimal, sequence: number, reason: string) {
     const id = randomUUID();
-    await tx.paymentAttempt.create({ data: { id, organizationId, paymentId, sequence, reason, actorId, reference: 'SIM-' + id }, select: { id: true } });
+    await tx.paymentAttempt.create({ data: { ...jobContext(), id, organizationId, paymentId, sequence, reason, actorId, reference: 'SIM-' + id }, select: { id: true } });
     await tx.supplierInvoice.update({ where: key(organizationId, invoiceId), data: { held: { increment: amount }, revision: { increment: 1 } }, select: { id: true } });
     await audit(tx, organizationId, actorId, 'invoice', invoiceId, sequence === 1 ? 'payment_authorized' : 'payment_retried',
       { paymentId, attemptId: id, amount: amount.toString(), reason, simulated: true });
@@ -145,8 +147,12 @@ export class Payments {
       }, select: { id: true } });
       await audit(tx, organizationId, payment.actorId, 'invoice', payment.invoiceId, success ? 'payment_successful' : 'payment_failed',
         { reference: provider.reference, paymentId: attempt.paymentId, amount: provider.amount, currency: provider.currency, simulated: true },
-        { audience: financeRoles });
+        { audience: financeRoles }, { before: { status: payment.status, paid: payment.invoice.paid.toString() },
+          after: { status: provider.status, paid: (success ? paid : payment.invoice.paid).toString() } });
       return { ok: true, repeated: false };
+    }).then(result => {
+      if (!result.repeated) outcomes.inc({ outcome: provider.status.toLowerCase() });
+      return result;
     });
   }
 

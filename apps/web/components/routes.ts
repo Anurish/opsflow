@@ -2,7 +2,7 @@ export const workspaceHome = '/app';
 export const procurementSections = ['suppliers', 'catalogue', 'budgets', 'requisitions', 'approvals', 'workflows', 'notifications'];
 export const purchasingSections = ['purchase-orders', 'warehouses', 'inventory', 'stock-movements'];
 export const payablesSections = ['accounts-payable', 'supplier-invoices', 'supplier-payments', 'matching-policies'];
-export const workspaceSections = ['onboarding', 'employees', 'departments', 'invitations', 'roles', 'profile', 'settings', ...procurementSections, ...purchasingSections, ...payablesSections];
+export const workspaceSections = ['onboarding', 'reports', 'audit-history', 'employees', 'departments', 'invitations', 'roles', 'profile', 'settings', ...procurementSections, ...purchasingSections, ...payablesSections];
 
 export function workspacePath(section: string) {
   return section === 'dashboard' ? workspaceHome : workspaceHome + '/' + section;

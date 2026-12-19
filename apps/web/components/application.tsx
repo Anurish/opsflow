@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError, canManage, roleInfo, type Session } from './data';
 import { AuthView, ThemeButton } from './auth-view';
 import { Avatar, Button, ErrorBox, Field, Modal, Skeleton, markDialogTrigger } from './ui';
+import { AuditLog, Reports } from './analytics';
+import { NotificationBell, NotificationsProvider } from './notifications-live';
 import { Dashboard, Preferences, Roles } from './overview';
 import { Directory } from './directory';
 import { payablesSections, procurementSections, purchasingSections, workspaceHome, workspacePath } from './routes';
@@ -18,13 +20,15 @@ import { Procurement } from './procurement';
 const authRoutes = ['login', 'register', 'forgot', 'reset', 'verify'];
 const navigation = [
   { route: 'dashboard', title: 'Overview', icon: LayoutDashboard, group: 'Workspace' },
+  { route: 'reports', title: 'Reports', icon: FileText, group: 'Workspace' },
+  { route: 'audit-history', title: 'Audit history', icon: ShieldCheck, group: 'Workspace', manage: true },
+  { route: 'notifications', title: 'Notifications', icon: Bell, group: 'Workspace' },
   { route: 'requisitions', title: 'Purchase requisitions', icon: ClipboardList, group: 'Procurement' },
   { route: 'approvals', title: 'Pending approvals', icon: Inbox, group: 'Procurement' },
   { route: 'suppliers', title: 'Supplier directory', icon: Store, group: 'Procurement' },
   { route: 'catalogue', title: 'Catalogue', icon: Package, group: 'Procurement' },
   { route: 'budgets', title: 'Department budgets', icon: Wallet, group: 'Procurement' },
   { route: 'workflows', title: 'Approval workflows', icon: Workflow, group: 'Procurement', manage: true },
-  { route: 'notifications', title: 'Notifications', icon: Bell, group: 'Procurement' },
   { route: 'purchase-orders', title: 'Purchase orders', icon: ReceiptText, group: 'Purchasing' },
   { route: 'inventory', title: 'Inventory', icon: Boxes, group: 'Purchasing', inventory: true },
   { route: 'warehouses', title: 'Warehouses', icon: Warehouse, group: 'Purchasing', inventory: true },
@@ -164,7 +168,7 @@ export function Application({ route, id, creating = false, purchasingQuery = {},
   const base = '/organizations/' + organization.id;
   const manager = canManage(roles);
 
-  return <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
+  return <NotificationsProvider key={base} organizationId={organization.id}><div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
     {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" tabIndex={-1} onClick={closeMobileMenu} />}
     <aside className={'sidebar' + (mobileOpen ? ' mobile-open' : '')} aria-label="Workspace sidebar" role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined}>
       <div className="sidebar-top"><Link href={workspaceHome} onClick={() => setMobileOpen(false)} aria-label="OpsFlow overview"><Brand /></Link><Button variant="ghost" className="icon-button collapse-button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={() => {
@@ -188,12 +192,14 @@ export function Application({ route, id, creating = false, purchasingQuery = {},
       <header className="topbar">
         <Button variant="ghost" className="icon-button open-nav" aria-label="Open navigation" ref={menuTrigger} aria-expanded={mobileOpen} onClick={() => setMobileOpen(!mobileOpen)}><Menu size={20} /></Button>
         <nav className="crumbs" aria-label="Breadcrumb"><Link href={workspaceHome}>{organization.name}</Link><ChevronRight size={13} /><span aria-current="page">{current?.title ?? 'Workspace'}</span></nav>
-        <div className="top-actions"><Button variant="ghost" className="icon-button top-search" aria-label="Search pages" onClick={event => openOverlay('command', event.currentTarget)}><Search size={18} /></Button><ThemeButton theme={theme} toggle={toggleTheme} /></div>
+        <div className="top-actions"><Button variant="ghost" className="icon-button top-search" aria-label="Search pages" onClick={event => openOverlay('command', event.currentTarget)}><Search size={18} /></Button><NotificationBell /><ThemeButton theme={theme} toggle={toggleTheme} /></div>
       </header>
       <main id="main" className="content">
         <ErrorBox message={error} />
         {!current ? <div className="panel restricted"><CircleHelp size={24} /><h1>Access restricted</h1><p className="muted">Your role does not have access to this page.</p><Link className="button button-neutral" href={workspaceHome}>Return to overview</Link></div> :
           route === 'dashboard' ? <Dashboard key={base} base={base} name={organization.name} firstName={session.user.name.split(' ')[0]} manager={manager} /> :
+          route === 'reports' ? <Reports key={base} base={base} /> :
+          route === 'audit-history' ? <AuditLog key={base} base={base} /> :
           route === 'roles' ? <Roles roles={roles} manager={manager} /> :
           route === 'settings' || route === 'profile' ? <Preferences key={base + route} base={base} route={route} organization={organization} user={session.user} refresh={refresh} /> :
           procurementSections.includes(route) ? <Procurement key={base + route} base={base} route={route} id={id} creating={creating} /> :
@@ -217,7 +223,7 @@ export function Application({ route, id, creating = false, purchasingQuery = {},
         {!allowed.some(item => item.title.toLowerCase().includes(command.toLowerCase())) && <p className="muted">No pages match your search.</p>}
       </div><p className="command-help"><Command size={13} /> Ctrl/⌘ + K to open · Esc to close</p>
     </Modal>}
-  </div>;
+  </div></NotificationsProvider>;
 }
 
 function Onboarding({ refresh, existing, logout }: { refresh: () => Promise<void>; existing: boolean; logout: () => Promise<void> }) {

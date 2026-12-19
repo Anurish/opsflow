@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, Building2, CalendarDays, CircleCheck, Mail, Settings, ShieldCheck, Users, Workflow } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { allRoles, api, date, roleInfo, type Organization, type Role, type Summary, type User } from './data';
+import { Executive } from './analytics';
 import { workspacePath } from './routes';
 import { Avatar, Button, Empty, ErrorBox, Field, RoleTags, Skeleton } from './ui';
 
@@ -35,9 +36,10 @@ export function Dashboard({ base, name, firstName, manager }: { base: string; na
   ];
   return <>
     <div className="section-label"><span className="section-dot" /> Workspace overview</div>
-    <Heading title={'Welcome back, ' + firstName} detail={'People and workspace access for ' + name + '.'}>
+    <Heading title={'Welcome back, ' + firstName} detail={'Operations and workspace activity for ' + name + '.'}>
       {manager && <Button asChild variant="primary"><Link href={workspacePath('invitations') + '?new=1'}><Mail size={16} /> Invite employee</Link></Button>}
     </Heading>
+    <Executive base={base} />
     {error ? <div className="panel retry-panel"><ErrorBox message={error} /><Button onClick={() => { setError(''); retry(attempt + 1); }}>Retry</Button></div> : !data ? <Skeleton /> :
       <>
         <div className={'metric-grid' + (metrics.length === 2 ? ' two-metrics' : '')}>{metrics.map(({ label, value, icon: Icon, description, href }) =>

@@ -331,6 +331,7 @@ model ApprovalRun {
   @@id([organizationId, requisitionId, round])
   @@index([organizationId, workflowId])
   @@index([organizationId, budgetId])
+  @@index([organizationId, outcome, resolvedAt])
 }
 
 model ApprovalStage {
@@ -367,9 +368,15 @@ model ProcurementAudit {
   details        Json
   createdAt      DateTime           @default(now())
   outbox         ProcurementOutbox?
+  before         Json?
+  after          Json?
+  correlationId  String?
 
   @@unique([organizationId, id])
   @@index([organizationId, entity, entityId, createdAt])
+  @@index([organizationId, createdAt, id])
+  @@index([organizationId, actorId, createdAt])
+  @@index([organizationId, action, createdAt])
 }
 
 model ProcurementOutbox {
@@ -383,6 +390,8 @@ model ProcurementOutbox {
   deliveredAt    DateTime?
   notifications  ProcurementNotification[]
   audience       Role[]                    @default([])
+  correlationId  String?
+  traceparent    String?
 
   @@id([organizationId, eventId])
   @@index([deliveredAt, createdAt])
@@ -476,6 +485,7 @@ model PurchaseOrder {
   @@index([organizationId, supplierId, createdAt])
   @@index([organizationId, warehouseId])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, createdAt])
 }
 
 model PurchaseOrderLine {
@@ -528,6 +538,7 @@ model GoodsReceipt {
   @@unique([organizationId, orderId, referenceKey])
   @@unique([organizationId, orderId, requestKey])
   @@index([organizationId, warehouseId])
+  @@index([organizationId, orderId, receiptDate])
 }
 
 model GoodsReceiptLine {
@@ -742,6 +753,7 @@ model InvoicePosting {
   createdAt        DateTime           @default(now())
 
   @@id([organizationId, invoiceId, kind])
+  @@index([organizationId, createdAt])
 }
 
 model SupplierPayment {
@@ -764,6 +776,7 @@ model SupplierPayment {
   @@unique([organizationId, requestKey])
   @@index([organizationId, invoiceId, createdAt])
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, createdAt])
 }
 
 model PaymentAttempt {
@@ -780,6 +793,8 @@ model PaymentAttempt {
   completedAt    DateTime?
   simulator      SimulatorTransaction?
   deliveries     PaymentWebhook[]
+  correlationId  String?
+  traceparent    String?
 
   @@unique([organizationId, id])
   @@unique([organizationId, paymentId, sequence])

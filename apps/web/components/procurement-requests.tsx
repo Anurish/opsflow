@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useNotifications } from './notifications-live';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Clock3, Plus } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
@@ -208,7 +209,7 @@ function Timeline({ run }: { run: Run }) {
 const notices: Record<string, string> = {
   approval_required: 'Approval required', pending_approval: 'Request submitted', stage_approved: 'Approval stage completed',
   order_issued: 'Purchase order issued', order_partially_received: 'Partial delivery confirmed', order_received: 'Final delivery confirmed',
-  invoice_disputed: 'Invoice discrepancy', payment_successful: 'Simulated payment settled', payment_failed: 'Simulated payment failed',
+  service_accepted: 'Service acceptance recorded', invoice_disputed: 'Invoice discrepancy', payment_successful: 'Simulated payment settled', payment_failed: 'Simulated payment failed',
   order_closed: 'Purchase order closed', order_cancelled: 'Purchase order cancelled', low_stock: 'Low-stock alert',
   approved: 'Request approved', rejected: 'Request rejected', changes_requested: 'Changes requested', cancelled: 'Request cancelled'
 };
@@ -219,27 +220,28 @@ export function Notifications({ endpoint }: { endpoint: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const path = endpoint + '/notifications';
-  const result = useRead<Page<Notice> & { unread: number }>(path + '?page=' + page + '&limit=10', reload);
+  const live = useNotifications();
+  const result = useRead<Page<Notice> & { unread: number }>(path + '?page=' + page + '&limit=10', reload + live.revision, true);
   const data = result?.data;
 
   return <>
-    <Heading title="Notifications" detail="Approval assignments, deliveries and inventory alerts.">
+    <Heading title="Notifications" detail="Approvals, deliveries, invoice discrepancies, simulated payments and inventory alerts.">
       <Button onClick={() => setReload(reload + 1)}>Refresh</Button>
     </Heading>
     <ErrorBox message={error} />
     <section className="panel directory-panel" aria-label="Notifications">
       {!data ? <Load error={result?.error} retry={() => setReload(reload + 1)} /> : <>
-        <div className="panel-heading"><p aria-live="polite">{data.unread} unread</p></div>
+        <div className="panel-heading"><p aria-live="polite">{data.unread} unread</p><span className="status" role="status">{live.connected ? 'Live updates' : 'Syncing periodically'}</span></div>
         {!data.items.length ? <Empty title="No notifications yet" detail="Request updates and new approvals will appear here." /> :
           <ul className="proc-notifications">{data.items.map(item => <li key={item.eventId}>
-            <div><Link className="text-link" href={item.purchaseOrderId ? workspacePath('purchase-orders') + '?id=' + item.purchaseOrderId
+            <div>{item.linkAllowed ? <Link className="text-link" href={item.purchaseOrderId ? workspacePath('purchase-orders') + '?id=' + item.purchaseOrderId
               : item.invoiceId ? workspacePath('supplier-invoices') + '?id=' + item.invoiceId
               : item.inventoryItemId ? workspacePath('inventory') + '?low=1&item=' + item.inventoryItemId
-                : item.requisitionId ? requestPath(item.requisitionId) : workspacePath('notifications')}>{notices[item.action] ?? 'Request updated'}</Link>
-              <span className="proc-caption">{item.requisitionId && requestLabel(item.requisitionId) + ' \u00b7 '}{timestamp(item.createdAt)}</span></div>
+                : item.requisitionId ? requestPath(item.requisitionId) : workspacePath('notifications')}>{notices[item.action] ?? 'Request updated'}</Link> : <strong>{notices[item.action] ?? 'Request updated'}</strong>}
+              <span className="proc-caption">{item.linkAllowed && item.requisitionId && requestLabel(item.requisitionId) + ' \u00b7 '}{timestamp(item.createdAt)}</span></div>
             {item.readAt ? <Badge>Read</Badge> : <Button disabled={Boolean(busy)} onClick={async () => {
               setBusy(item.eventId); setError('');
-              try { await api(path + '/' + item.eventId + '/read', 'POST'); setReload(reload + 1); }
+              try { await api(path + '/' + item.eventId + '/read', 'POST'); live.refresh(); }
               catch (failure) { setError((failure as Error).message); }
               finally { setBusy(''); }
             }}>{busy === item.eventId ? 'Saving…' : 'Mark as read'}</Button>}

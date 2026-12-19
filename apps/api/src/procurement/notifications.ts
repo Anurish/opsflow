@@ -2,12 +2,18 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { Queue, Worker } from 'bullmq';
 import type { z } from 'zod';
 import { Database, Infrastructure } from '../infrastructure';
+import { watchQueue } from '../observability/metrics';
+import { runJob, type JobContext } from '../observability/tracing';
+import { RealtimeNotifications } from '../observability/realtime';
+import { canAccessPayables } from '../payables/access';
+import { canViewStock } from '../purchasing/stock';
+import { visibility } from './requisitions';
 import { membership } from '../rbac';
 import { stageAudience } from './approval';
 import type { listInput } from './input';
 import { key, paginate, result } from './records';
 
-type EventKey = { organizationId: string; eventId: string };
+type EventKey = JobContext & { organizationId: string; eventId: string };
 const queueName = 'opsflow-procurement';
 const retryAfter = 60_000;
 
@@ -15,17 +21,19 @@ const retryAfter = 60_000;
 export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(ProcurementNotifications.name);
   private readonly queue: Queue<EventKey>;
+  private readonly unwatch: () => boolean;
   private worker?: Worker<EventKey>;
   private timer?: ReturnType<typeof setInterval>;
   private sweep?: Promise<void>;
 
-  constructor(private readonly db: Database, private readonly infra: Infrastructure) {
+  constructor(private readonly db: Database, private readonly infra: Infrastructure, private readonly realtime: RealtimeNotifications) {
     this.queue = new Queue<EventKey>(queueName, { connection: infra.redis });
+    this.unwatch = watchQueue(this.queue);
   }
 
   onModuleInit() {
     this.queue.on('error', () => this.log.warn({ event: 'procurement.queue_error' }));
-    this.worker = new Worker<EventKey>(queueName, job => this.deliver(job.data), {
+    this.worker = new Worker<EventKey>(queueName, job => runJob(queueName, job.data, this.log, () => this.deliver(job.data)), {
       connection: { ...this.infra.redis.options, maxRetriesPerRequest: null }
     });
     this.worker.on('error', () => this.log.warn({ event: 'procurement.worker_error' }));
@@ -41,12 +49,13 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.timer);
     await this.sweep;
     await this.worker?.close();
+    this.unwatch();
     await this.queue.close();
   }
 
   private async dispatch() {
     const events = await this.db.procurementOutbox.findMany({ where: { deliveredAt: null },
-      orderBy: [{ createdAt: 'asc' }, { eventId: 'asc' }], take: 100, select: { organizationId: true, eventId: true } });
+      orderBy: [{ createdAt: 'asc' }, { eventId: 'asc' }], take: 100, select: { organizationId: true, eventId: true, correlationId: true, traceparent: true } });
     if (!events.length) return;
     await this.queue.addBulk(events.map(event => ({ name: 'notify', data: event,
       opts: { jobId: event.eventId, attempts: 5, backoff: { type: 'exponential', delay: 1000 },
@@ -60,10 +69,10 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
   }
 
   private async deliver({ organizationId, eventId }: EventKey) {
-    await this.db.transaction(async tx => {
+    const delivered = await this.db.transaction(async tx => {
       const where = { organizationId_eventId: { organizationId, eventId } };
       const event = await tx.procurementOutbox.findUniqueOrThrow({ where, select: { deliveredAt: true, stageId: true, requesterId: true, audience: true } });
-      if (event.deliveredAt) return;
+      if (event.deliveredAt) return [];
       const recipients = new Set<string>();
       if (event.requesterId && await tx.membership.findUnique({
         where: { organizationId_userId: { organizationId, userId: event.requesterId } }, select: { userId: true }
@@ -88,12 +97,21 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
       }
       await tx.procurementNotification.createMany({ data: [...recipients].map(userId => ({ organizationId, eventId, userId })), skipDuplicates: true });
       await tx.procurementOutbox.update({ where, data: { deliveredAt: new Date() }, select: { eventId: true } });
+      return [...recipients];
+    });
+    await this.realtime.notify(organizationId, delivered);
+  }
+
+  async unread(organizationId: string, userId: string) {
+    return this.db.transaction(async tx => {
+      await membership(tx, organizationId, userId);
+      return { unread: await tx.procurementNotification.count({ where: { organizationId, userId, readAt: null } }) };
     });
   }
 
   list(organizationId: string, userId: string, query: z.output<typeof listInput>) {
     return this.db.transaction(async tx => {
-      await membership(tx, organizationId, userId);
+      const actor = await membership(tx, organizationId, userId);
       const where = { organizationId, userId };
       const [items, total, unread] = await Promise.all([
         tx.procurementNotification.findMany({ where, ...paginate(query), orderBy: [{ createdAt: 'desc' }, { eventId: 'asc' }],
@@ -103,18 +121,30 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
         tx.procurementNotification.count({ where }),
         tx.procurementNotification.count({ where: { ...where, readAt: null } })
       ]);
+      const ids = (entity: string) => items.filter(item => item.event.audit.entity === entity).map(item => item.event.audit.entityId);
+      const stock = canViewStock(actor.roles);
+      const [requests, orders] = await Promise.all([
+        tx.requisition.findMany({ where: { ...visibility(actor), organizationId, id: { in: ids('requisition') } }, select: { id: true } }),
+        tx.purchaseOrder.findMany({ where: { organizationId, id: { in: ids('purchase_order') },
+          approval: stock ? undefined : { requisition: { requesterId: userId } } }, select: { id: true } })
+      ]);
+      const links: Record<string, (id: string) => boolean> = {
+        requisition: id => requests.some(row => row.id === id), purchase_order: id => orders.some(row => row.id === id),
+        invoice: () => canAccessPayables(actor.roles), inventory_item: () => stock
+      };
       return { ...result(items.map(item => ({ eventId: item.eventId, createdAt: item.createdAt, readAt: item.readAt,
         requisitionId: item.event.audit.entity === 'requisition' ? item.event.audit.entityId : null,
         ...(item.event.audit.entity === 'invoice' ? { invoiceId: item.event.audit.entityId } : {}),
         ...(item.event.audit.entity === 'purchase_order' ? { purchaseOrderId: item.event.audit.entityId } : {}),
         ...(item.event.audit.entity === 'inventory_item' ? { inventoryItemId: item.event.audit.entityId } : {}),
+        linkAllowed: links[item.event.audit.entity]?.(item.event.audit.entityId) ?? false,
         action: item.event.requesterId !== userId && item.event.stageId ? 'approval_required' : item.event.audit.action
       })), total, query), unread };
     });
   }
 
-  read(organizationId: string, userId: string, eventId: string) {
-    return this.db.transaction(async tx => {
+  async read(organizationId: string, userId: string, eventId: string) {
+    const marked = await this.db.transaction(async tx => {
       await membership(tx, organizationId, userId);
       const notification = await tx.procurementNotification.findUniqueOrThrow({
         where: { organizationId_eventId_userId: { organizationId, eventId, userId } }, select: { readAt: true }
@@ -122,7 +152,9 @@ export class ProcurementNotifications implements OnModuleInit, OnModuleDestroy {
       if (!notification.readAt) await tx.procurementNotification.update({
         where: { organizationId_eventId_userId: { organizationId, eventId, userId } }, data: { readAt: new Date() }, select: { eventId: true }
       });
-      return { ok: true };
+      return !notification.readAt;
     });
+    if (marked) await this.realtime.notify(organizationId, [userId]);
+    return { ok: true };
   }
 }

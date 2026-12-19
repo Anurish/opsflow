@@ -18,7 +18,7 @@ export class ServiceAcceptances {
       const actor = await membership(tx, organizationId, actorId);
       if (!managesRecords(actor.roles)) throw new ForbiddenException('Only purchasing staff can accept services.');
       const order = await tx.purchaseOrder.findUniqueOrThrow({ where: key(organizationId, orderId), select: {
-        status: true, issuedAt: true, lines: { select: { position: true, kind: true, item: { select: { kind: true } },
+        status: true, issuedAt: true, approval: { select: { requisition: { select: { requesterId: true } } } }, lines: { select: { position: true, kind: true, item: { select: { kind: true } },
           accepted: true, rejected: true, damaged: true, quantity: true, unitPrice: true } }
       } });
       if (!order.issuedAt || order.status === 'CANCELLED') throw new ConflictException('The order cannot accept services.');
@@ -48,7 +48,9 @@ export class ServiceAcceptances {
         }, select: { id: true } });
       }
       await audit(tx, organizationId, actorId, 'purchase_order', orderId, 'service_accepted',
-        { acceptanceId: event.id, position: line.position, reference: event.reference, quantity: quantity.toString(), reason: input.reason });
+        { acceptanceId: event.id, position: line.position, reference: event.reference, quantity: quantity.toString(), reason: input.reason },
+        { requesterId: order.approval.requisition.requesterId, audience: ['PROCUREMENT_OFFICER', 'FINANCE_OFFICER', 'OWNER', 'ADMIN'] },
+        { before: { quantity: line.accepted.toString() }, after: { quantity: accepted.toString() } });
       return event;
     });
   }

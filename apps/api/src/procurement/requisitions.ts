@@ -29,7 +29,7 @@ const editable: RequisitionStatus[] = ['DRAFT', 'CHANGES_REQUESTED'];
 const cancellable: RequisitionStatus[] = [...editable, 'PENDING_APPROVAL'];
 const decisions = { APPROVE: 'APPROVED', REJECT: 'REJECTED', REQUEST_CHANGES: 'CHANGES_REQUESTED' } as const;
 
-function visibility(actor: Actor): Prisma.RequisitionWhereInput {
+export function visibility(actor: Actor): Prisma.RequisitionWhereInput {
   if (managesRecords(actor.roles)) return {};
   return { OR: [
     { requesterId: actor.userId },
@@ -167,8 +167,10 @@ export class Requisitions {
       await tx.departmentBudget.update({ where: key(organizationId, budget.id), data: { reserved: { increment: request.total } }, select: { id: true } });
       const financial = { requisitionId: id, round, amount: request.total.toString(), currency };
       await audit(tx, organizationId, actorId, 'budget', budget.id, 'reserved', financial);
-      await audit(tx, organizationId, actorId, 'requisition', id, 'submitted', { round, workflowVersion: workflow.version });
-      await audit(tx, organizationId, actorId, 'requisition', id, 'pending_approval', { round }, { requesterId: actorId, stageId: first.id });
+      await audit(tx, organizationId, actorId, 'requisition', id, 'submitted', { round, workflowVersion: workflow.version }, undefined,
+        { before: { status: request.status }, after: { status: 'SUBMITTED' } });
+      await audit(tx, organizationId, actorId, 'requisition', id, 'pending_approval', { round }, { requesterId: actorId, stageId: first.id },
+        { before: { status: 'SUBMITTED' }, after: { status: 'PENDING_APPROVAL' } });
       return tx.requisition.update({ where: key(organizationId, id), data: { status: 'PENDING_APPROVAL', revision: { increment: 1 } }, select: summary });
     });
   }
@@ -181,7 +183,8 @@ export class Requisitions {
       assertRevision(request, revision);
       if (!cancellable.includes(request.status)) throw new ConflictException('This request cannot be cancelled.');
       if (request.status === 'PENDING_APPROVAL') await this.resolve(tx, organizationId, actorId, request, 'CANCELLED');
-      await audit(tx, organizationId, actorId, 'requisition', id, 'cancelled', { round: request.round }, { requesterId: request.requesterId });
+      await audit(tx, organizationId, actorId, 'requisition', id, 'cancelled', { round: request.round }, { requesterId: request.requesterId },
+        { before: { status: request.status }, after: { status: 'CANCELLED' } });
       return tx.requisition.update({ where: key(organizationId, id), data: { status: 'CANCELLED', revision: { increment: 1 } }, select: summary });
     });
   }
@@ -207,7 +210,8 @@ export class Requisitions {
       if (next) await openStage(tx, organizationId, next.id);
       else await this.resolve(tx, organizationId, actorId, request, status);
       await audit(tx, organizationId, actorId, 'requisition', id, status === 'PENDING_APPROVAL' ? 'stage_approved' : status.toLowerCase(),
-        { round: request.round, stageId: stage.id, decision: input.decision }, { requesterId: request.requesterId, stageId: next?.id });
+        { round: request.round, stageId: stage.id, decision: input.decision }, { requesterId: request.requesterId, stageId: next?.id },
+        { before: { status: request.status }, after: { status, decision: input.decision } });
       return tx.requisition.update({ where: key(organizationId, id), data: { status, revision: { increment: 1 } }, select: summary });
     });
   }

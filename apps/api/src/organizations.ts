@@ -6,6 +6,7 @@ import { AuthModule, AuthService, visibleUser } from './auth';
 import { digest, secret } from './crypto';
 import { InvitationListInput, InviteInput, ListInput, MemberInput, MemberListInput, NameInput, page, TokenInput } from './dto';
 import { Database, Infrastructure } from './infrastructure';
+import { audit } from './procurement/records';
 import { assertRoleChange, canManage, membership } from './rbac';
 
 const uuid = new ParseUUIDPipe();
@@ -23,6 +24,7 @@ class OrganizationsService {
         data: { name, members: { create: { userId, roles: ['OWNER'] } } }
       });
       await tx.session.update({ where: { digest: sessionDigest }, data: { activeOrganizationId: organization.id } });
+      await audit(tx, organization.id, userId, 'organization', organization.id, 'organization_created');
       return organization;
     });
   }
@@ -55,7 +57,9 @@ class OrganizationsService {
   update(organizationId: string, userId: string, name: string) {
     return this.db.transaction(async tx => {
       await membership(tx, organizationId, userId, true);
-      return tx.organization.update({ where: { id: organizationId }, data: { name } });
+      const saved = await tx.organization.update({ where: { id: organizationId }, data: { name } });
+      await audit(tx, organizationId, userId, 'organization', organizationId, 'organization_updated');
+      return saved;
     });
   }
 
@@ -75,9 +79,11 @@ class OrganizationsService {
   saveDepartment(organizationId: string, userId: string, name: string, id?: string) {
     return this.db.transaction(async tx => {
       await membership(tx, organizationId, userId, true);
-      return id
-        ? tx.department.update({ where: { organizationId_id: { organizationId, id } }, data: { name } })
-        : tx.department.create({ data: { organizationId, name } });
+      const department = id
+        ? await tx.department.update({ where: { organizationId_id: { organizationId, id } }, data: { name } })
+        : await tx.department.create({ data: { organizationId, name } });
+      await audit(tx, organizationId, userId, 'department', department.id, id ? 'department_updated' : 'department_created', { departmentId: department.id });
+      return department;
     });
   }
 
@@ -90,6 +96,7 @@ class OrganizationsService {
         throw new ConflictException('Move employees out of this department before deleting it.');
       }
       await tx.department.delete({ where });
+      await audit(tx, organizationId, userId, 'department', id, 'department_deleted', { departmentId: id });
       return { ok: true };
     });
   }
@@ -121,8 +128,11 @@ class OrganizationsService {
         where: { organizationId_id: { organizationId, id: input.departmentId } }
       })) throw new NotFoundException('Department not found.');
       const where = { organizationId_userId: { organizationId, userId: target } };
-      if (input) await tx.membership.update({ where, data: { roles: input.roles, departmentId: input.departmentId } });
-      else await tx.membership.delete({ where });
+      const after = input ? await tx.membership.update({ where, data: { roles: input.roles, departmentId: input.departmentId },
+        select: { roles: true, departmentId: true } }) : undefined;
+      if (!input) await tx.membership.delete({ where });
+      await audit(tx, organizationId, userId, 'membership', target, input ? 'membership_updated' : 'membership_removed', {}, undefined,
+        { before: { roles: current.roles, departmentId: current.departmentId }, after });
       return { ok: true };
     });
   }
@@ -158,11 +168,13 @@ class OrganizationsService {
         throw new ConflictException('This person is already a member.');
       }
       const details = { roles: input.roles, digest: digest(token), expiresAt: new Date(Date.now() + 7 * 86400000) };
-      return tx.invitation.upsert({
+      const saved = await tx.invitation.upsert({
         where: { organizationId_email: { organizationId, email: input.email } }, select: invitationFields,
         create: { ...details, organizationId, email: input.email },
         update: { ...details, createdAt: new Date(), acceptedAt: null, revokedAt: null }
       });
+      await audit(tx, organizationId, userId, 'invitation', saved.id, 'invitation_sent', { roles: saved.roles });
+      return saved;
     });
     await this.infra.sendLink(input.email, 'You have been invited to an OpsFlow workspace', '/invite', token);
     return invitation;
@@ -176,6 +188,7 @@ class OrganizationsService {
       assertRoleChange(actor.roles, invitation.roles, []);
       if (invitation.acceptedAt || invitation.revokedAt) throw new ConflictException('Only outstanding invitations can be revoked.');
       await tx.invitation.update({ where: { id, organizationId }, data: { revokedAt: new Date() } });
+      await audit(tx, organizationId, userId, 'invitation', id, 'invitation_revoked');
       return { ok: true };
     });
   }
@@ -194,6 +207,7 @@ class OrganizationsService {
         create: { organizationId, userId: user.id, roles }
       });
       await tx.invitation.update({ where: { id, organizationId }, data: { acceptedAt: new Date() } });
+      await audit(tx, organizationId, user.id, 'invitation', id, 'invitation_accepted', { roles });
       await tx.session.update({ where: { digest: sessionDigest }, data: { activeOrganizationId: organizationId } });
       return { activeOrganizationId: organizationId };
     });

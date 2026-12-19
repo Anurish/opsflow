@@ -4,6 +4,7 @@ import { AuthModule } from '../auth';
 import { Actor, TenantSession, tenantUuid as uuid } from '../tenant-session';
 import { allocationInput, budgetInput, catalogueInput, catalogueList, decisionInput, draftInput, editInput, listInput,
   parse, requestList, revisionInput, supplierInput, supplierList, workflowInput } from './input';
+import { RealtimeModule } from '../observability/realtime';
 import { ProcurementNotifications } from './notifications';
 import { ProcurementRecords } from './records';
 import { Requisitions } from './requisitions';
@@ -121,12 +122,14 @@ class RequisitionsController {
   listNotifications(@Param('org', uuid) org: string, @Actor() actor: string, @Query() query: unknown) {
     return this.notifications.list(org, actor, parse(listInput, query));
   }
+  @Get('notifications/unread')
+  unread(@Param('org', uuid) org: string, @Actor() actor: string) { return this.notifications.unread(org, actor); }
   @Post('notifications/:id/read') @HttpCode(200)
   readNotification(@Param('org', uuid) org: string, @Actor() actor: string, @Param('id', uuid) id: string) {
     return this.notifications.read(org, actor, id);
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [RecordsController, RequisitionsController],
+@Module({ imports: [AuthModule, RealtimeModule], controllers: [RecordsController, RequisitionsController],
   providers: [TenantSession, ProcurementRecords, Requisitions, ProcurementNotifications] })
 export class ProcurementModule {}

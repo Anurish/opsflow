@@ -188,7 +188,8 @@ export class PurchaseOrders {
       const status = { issue: 'ISSUED', close: 'CLOSED', cancel: 'CANCELLED' } as const;
       await audit(tx, organizationId, actorId, 'purchase_order', id, 'order_' + status[action].toLowerCase(),
         { number: order.number, reason, released: release.toString() },
-        { requesterId: order.approval.requisition.requesterId, audience: action === 'issue' ? ['WAREHOUSE_OFFICER'] : [] });
+        { requesterId: order.approval.requisition.requesterId, audience: action === 'issue' ? ['WAREHOUSE_OFFICER'] : [] },
+        { before: { status: order.status }, after: { status: status[action], released: release.toString() } });
       return tx.purchaseOrder.update({ where: key(organizationId, id), select: orderFields, data: {
         status: status[action], revision: { increment: 1 }, releasedValue: { increment: release }, issuedAt: action === 'issue' ? new Date() : undefined
       } });
@@ -253,7 +254,9 @@ export class PurchaseOrders {
       }, [...stock].map(([itemId, delta]) => ({ warehouseId: warehouse.id, itemId, delta })));
       await audit(tx, organizationId, actorId, 'purchase_order', id, complete ? 'order_received' : 'order_partially_received',
         { receiptId: receipt.id, reference: input.reference, receivedValue: receivedValue.toString() },
-        { requesterId: order.approval.requisition.requesterId, audience: purchasingRoles });
+        { requesterId: order.approval.requisition.requesterId, audience: purchasingRoles },
+        { before: { status: order.status, receivedValue: order.receivedValue.toString() },
+          after: { status: complete ? 'RECEIVED' : 'PARTIALLY_RECEIVED', receivedValue: receivedValue.toString() } });
       return tx.goodsReceipt.findUniqueOrThrow({ where: key(organizationId, receipt.id), select: receiptFields });
     });
   }

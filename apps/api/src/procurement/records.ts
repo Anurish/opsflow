@@ -1,6 +1,8 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type Role } from '@prisma/client';
 import type { z } from 'zod';
+import { auditSnapshot } from '../analytics/audit-snapshot';
+import { correlationId, jobContext } from '../observability/tracing';
 import { Database } from '../infrastructure';
 import { canManage, membership } from '../rbac';
 import type { allocationInput, budgetInput, catalogueInput, catalogueList, listInput, supplierInput, supplierList, workflowInput } from './input';
@@ -18,11 +20,12 @@ export const available = (budget: { allocated: Prisma.Decimal; reserved: Prisma.
   budget.allocated.minus(budget.reserved).minus(budget.committed).minus(budget.spent);
 
 export async function audit(tx: Tx, organizationId: string, actorId: string, entity: string, entityId: string, action: string,
-  details: Prisma.InputJsonObject = {}, notification?: { requesterId?: string; stageId?: string; audience?: Role[] }) {
+  details: Prisma.InputJsonObject = {}, notification?: { requesterId?: string; stageId?: string; audience?: Role[] },
+  snapshots?: { before?: Prisma.InputJsonObject; after?: Prisma.InputJsonObject }) {
   const event = await tx.procurementAudit.create({
-    data: { organizationId, actorId, entity, entityId, action, details }, select: { id: true }
+    data: { organizationId, actorId, entity, entityId, action, details, correlationId: correlationId(), ...snapshots }, select: { id: true }
   });
-  if (notification) await tx.procurementOutbox.create({ data: { organizationId, eventId: event.id, ...notification } });
+  if (notification) await tx.procurementOutbox.create({ data: { organizationId, eventId: event.id, ...notification, ...jobContext() } });
 }
 
 const supplierSummary = { ...option, status: true, categories: true, archivedAt: true } satisfies Prisma.SupplierSelect;
@@ -76,10 +79,11 @@ export class ProcurementRecords {
       const actor = await membership(tx, organizationId, actorId);
       if (!managesRecords(actor.roles)) throw new ForbiddenException('You cannot manage suppliers.');
       const data = { ...input, nameKey: input.name.normalize('NFKC').toLowerCase(), categories: [...new Set(input.categories)] };
+      const previous = id ? await tx.supplier.findUniqueOrThrow({ where: key(organizationId, id), select: { status: true } }) : undefined;
       const supplier = id
         ? await tx.supplier.update({ where: { ...key(organizationId, id), archivedAt: null }, data, select: supplierDetail })
         : await tx.supplier.create({ data: { ...data, organizationId }, select: supplierDetail });
-      await audit(tx, organizationId, actorId, 'supplier', supplier.id, id ? 'updated' : 'created', { status: supplier.status });
+      await audit(tx, organizationId, actorId, 'supplier', supplier.id, id ? 'updated' : 'created', { status: supplier.status }, undefined, { before: previous, after: { status: supplier.status } });
       return supplier;
     });
   }
@@ -92,7 +96,7 @@ export class ProcurementRecords {
       if (supplier.archivedAt) return supplier;
       const archived = await tx.supplier.update({ where: key(organizationId, id),
         data: { archivedAt: new Date(), status: 'INACTIVE' }, select: supplierDetail });
-      await audit(tx, organizationId, actorId, 'supplier', id, 'archived');
+      await audit(tx, organizationId, actorId, 'supplier', id, 'archived', {}, undefined, { before: { status: supplier.status }, after: { status: archived.status, archived: true } });
       return archived;
     });
   }
@@ -184,7 +188,8 @@ export class ProcurementRecords {
       }
       const item = await tx.departmentBudget.update({ where: key(organizationId, id), data: input, select: budgetFields });
       await audit(tx, organizationId, actorId, 'budget', id, 'allocation_changed',
-        { previous: previous.allocated.toString(), allocated: item.allocated.toString() });
+        { previous: previous.allocated.toString(), allocated: item.allocated.toString() }, undefined,
+        { before: { allocated: previous.allocated.toString() }, after: { allocated: item.allocated.toString() } });
       return { ...item, available: available(item) };
     });
   }
@@ -228,7 +233,7 @@ export class ProcurementRecords {
           select: { id: true, entity: true, entityId: true, action: true, actorId: true, details: true, createdAt: true } }),
         tx.procurementAudit.count({ where })
       ]);
-      return result(items, total, query);
+      return result(items.map(item => ({ ...item, details: auditSnapshot(item.details) })), total, query);
     });
   }
 }

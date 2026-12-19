@@ -28,7 +28,7 @@ export type Run = { round: number; submittedAt: string; resolvedAt: string | nul
   workflow: { version: number }; stages: Stage[]; snapshot: Snapshot };
 export type RequestDetail = RequestRow & { justification: string; lines: Line[]; submissions: Run[];
   permissions: { edit: boolean; submit: boolean; cancel: boolean; decide: string | null } };
-export type Notice = { eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string | null; purchaseOrderId?: string; inventoryItemId?: string; invoiceId?: string };
+export type Notice = { linkAllowed: boolean; eventId: string; createdAt: string; readAt: string | null; action: string; requisitionId: string | null; purchaseOrderId?: string; inventoryItemId?: string; invoiceId?: string };
 
 export const statuses: Record<Status, string> = {
   DRAFT: 'Draft', SUBMITTED: 'Submitted', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved',
@@ -44,7 +44,7 @@ export const day = (value: string) => new Intl.DateTimeFormat('en', { day: 'nume
 export const timestamp = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 export const requestLabel = (id: string) => 'PR-' + id.slice(0, 8).toUpperCase();
 
-export function useRead<T>(path: string | undefined, reload: number) {
+export function useRead<T>(path: string | undefined, reload: number, keepData = false) {
   const [state, setState] = useState<{ path?: string; reload: number; data?: T; error?: string }>({ reload: -1 });
   useEffect(() => {
     if (!path) return;
@@ -54,7 +54,7 @@ export function useRead<T>(path: string | undefined, reload: number) {
       .catch((failure: Error) => { if (!controller.signal.aborted) setState({ path, reload, error: failure.message }); });
     return () => controller.abort();
   }, [path, reload]);
-  return state.path === path && state.reload === reload ? state : undefined;
+  return state.path === path && (state.reload === reload || keepData && state.data !== undefined) ? state : undefined;
 }
 
 export function usePage<T>(base: string | undefined, reload: number, filters: Record<string, string> = {}, defaultOrder = 'asc') {

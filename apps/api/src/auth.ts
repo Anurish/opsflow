@@ -20,7 +20,10 @@ export class AuthService {
   private readonly google = new OAuth2Client(config.GOOGLE_CLIENT_ID, config.GOOGLE_CLIENT_SECRET, config.APP_ORIGIN + '/api/auth/google/callback');
 
   async identify(req: Request, verified = true) {
-    const value = req.cookies[sessionCookie] as unknown;
+    return this.identifyCredential(req.cookies?.[sessionCookie], verified);
+  }
+
+  async identifyCredential(value: unknown, verified = true) {
     if (typeof value !== 'string' || !/^[\w-]{43}$/.test(value)) throw new UnauthorizedException('Sign in to continue.');
     const session = await this.db.session.findUnique({
       where: { digest: digest(value) }, include: { user: { select: visibleUser } }

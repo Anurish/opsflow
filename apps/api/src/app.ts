@@ -5,7 +5,10 @@ import { ApiTags, DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { json, type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { randomUUID } from 'node:crypto';
+import { AnalyticsModule } from './analytics/module';
+import { RealtimeModule } from './observability/realtime';
+import { MetricsServer, readiness, requests } from './observability/metrics';
+import { databaseSpan, httpContext } from './observability/tracing';
 import { AuthModule, sessionCookie } from './auth';
 import { config } from './config';
 import { Database, Infrastructure, InfrastructureModule } from './infrastructure';
@@ -20,16 +23,15 @@ class HealthController {
   constructor(private readonly db: Database, private readonly infra: Infrastructure) {}
   @Get('live') live() { return { status: 'ok' }; }
   @Get() async ready() {
-    try {
-      await Promise.all([this.db.$queryRaw`SELECT 1`, this.infra.redis.ping()]);
-      return { status: 'ok', database: 'up', redis: 'up' };
-    } catch {
-      throw new ServiceUnavailableException('A required service is unavailable.');
-    }
+    const [database, redis] = await Promise.allSettled([databaseSpan('readiness', () => this.db.$queryRaw`SELECT 1`), this.infra.redis.ping()]);
+    readiness.set({ service: 'database' }, Number(database.status === 'fulfilled'));
+    readiness.set({ service: 'redis' }, Number(redis.status === 'fulfilled'));
+    if (database.status === 'rejected' || redis.status === 'rejected') throw new ServiceUnavailableException('A required service is unavailable.');
+    return { status: 'ok', database: 'up', redis: 'up' };
   }
 }
 
-@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule, PurchasingModule, PayablesModule], controllers: [HealthController] })
+@Module({ imports: [InfrastructureModule, AuthModule, OrganizationsModule, ProcurementModule, PurchasingModule, PayablesModule, AnalyticsModule, RealtimeModule], controllers: [HealthController], providers: [MetricsServer] })
 export class AppModule {}
 
 @Catch()
@@ -68,18 +70,29 @@ export function configure(app: INestApplication) {
   });
   app.use(helmet({ contentSecurityPolicy: false, strictTransportSecurity: config.COOKIE_SECURE }));
   const simulatorPath = '/api/payables/webhooks/simulator';
+  app.use((req: Request, res: Response, next: NextFunction) => httpContext(req.method, (requestId, finish) => {
+    const start = performance.now();
+    res.setHeader('X-Request-Id', requestId);
+    res.setHeader('Cache-Control', 'no-store');
+    let ended = false;
+    const record = () => {
+      if (ended) return;
+      ended = true;
+      const durationMs = performance.now() - start;
+      const route = typeof req.route?.path === 'string' ? req.route.path : 'unmatched';
+      const status = res.writableFinished ? res.statusCode : 499;
+      finish(status, route);
+      requests.observe({ method: req.method, route, status: String(status) }, durationMs / 1000);
+      if (!req.path.startsWith('/api/health')) log.log({ event: 'request.finished', requestId, method: req.method, route, status, durationMs });
+    };
+    res.once('finish', record).once('close', record);
+    next();
+  }));
   app.use(json({ limit: '32kb', verify: (request, _response, buffer) => {
     if ((request as Request).path === simulatorPath) (request as Request & { simulatorRawBody?: Buffer }).simulatorRawBody = buffer;
   } }));
   app.use(cookieParser());
   app.use(async (req: Request, res: Response, next: NextFunction) => {
-    const started = Date.now();
-    const requestId = randomUUID();
-    res.setHeader('X-Request-Id', requestId);
-    res.setHeader('Cache-Control', 'no-store');
-    if (!req.path.startsWith('/api/health')) {
-      res.on('finish', () => log.log({ event: 'request.finished', requestId, method: req.method, status: res.statusCode, durationMs: Date.now() - started }));
-    }
     const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (mutation && !(req.method === 'POST' && req.path === simulatorPath) && (req.get('Origin') !== config.APP_ORIGIN || req.get('X-OpsFlow-Request') !== '1')) {
       res.status(403).json({ message: 'This request did not originate from OpsFlow.' });

@@ -249,7 +249,8 @@ export class Invoices {
       ...details, status, revision: { increment: 1 }
     }, select: header });
     await audit(tx, organizationId, actorId, 'invoice', invoice.id, 'invoice_' + status.toLowerCase(), { number: invoice.number, reason },
-      status === 'DISPUTED' ? { audience: financeRoles } : undefined);
+      status === 'DISPUTED' ? { audience: financeRoles } : undefined,
+      { before: { status: invoice.status }, after: { status } });
     return summarize(updated);
   }
 

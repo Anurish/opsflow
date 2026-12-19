@@ -5,6 +5,8 @@ import { Queue, Worker } from 'bullmq';
 import Redis from 'ioredis';
 import nodemailer from 'nodemailer';
 import { config } from './config';
+import { watchQueue } from './observability/metrics';
+import { databaseSpan, jobContext, runJob, type JobContext } from './observability/tracing';
 
 function isWriteConflict(error: unknown) {
   if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code === 'P2034';
@@ -25,7 +27,7 @@ export class Database extends PrismaClient implements OnModuleInit, OnModuleDest
   async transaction<T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.$transaction(run, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        return await databaseSpan('transaction', () => this.$transaction(run, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
       } catch (error) {
         if (!isWriteConflict(error)) throw error;
         if (attempt === 3) throw new ConflictException('The data changed concurrently. Try again.');
@@ -35,13 +37,14 @@ export class Database extends PrismaClient implements OnModuleInit, OnModuleDest
   }
 }
 
-type EmailJob = { email: string; subject: string; text: string };
+type EmailJob = JobContext & { email: string; subject: string; text: string };
 
 @Injectable()
 export class Infrastructure implements OnModuleInit, OnModuleDestroy {
   readonly redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 1, connectTimeout: 3000 });
   private readonly log = new Logger(Infrastructure.name);
   private readonly queue = new Queue<EmailJob>('opsflow-mail', { connection: this.redis });
+  private readonly unwatch = watchQueue(this.queue);
   private readonly transport = nodemailer.createTransport({
     host: config.SMTP_HOST, port: config.SMTP_PORT, secure: config.SMTP_SECURE,
     auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } : undefined,
@@ -53,20 +56,20 @@ export class Infrastructure implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     this.redis.on('error', () => this.log.warn({ event: 'redis.connection_error' }));
     this.queue.on('error', () => this.log.warn({ event: 'mail.queue_error' }));
-    this.worker = new Worker<EmailJob>('opsflow-mail', async job => {
+    this.worker = new Worker<EmailJob>('opsflow-mail', job => runJob('opsflow-mail', job.data, this.log, async () => {
       try {
         await this.transport.sendMail({ from: config.MAIL_FROM, to: job.data.email, subject: job.data.subject, text: job.data.text });
       } catch {
         throw new Error('SMTP delivery failed');
       }
-    }, { connection: { url: config.REDIS_URL, maxRetriesPerRequest: null }, concurrency: 2 });
+    }), { connection: { url: config.REDIS_URL, maxRetriesPerRequest: null }, concurrency: 2 });
     this.worker.on('error', () => this.log.warn({ event: 'mail.worker_error' }));
     this.worker.on('failed', () => this.log.warn({ event: 'mail.delivery_failed' }));
   }
 
   async sendLink(email: string, subject: string, route: string, token: string) {
     try {
-      await this.queue.add('send-link', { email, subject, text: subject + '\n\n' + config.APP_ORIGIN + route + '?token=' + encodeURIComponent(token) }, {
+      await this.queue.add('send-link', { ...jobContext(), email, subject, text: subject + '\n\n' + config.APP_ORIGIN + route + '?token=' + encodeURIComponent(token) }, {
         attempts: 4, backoff: { type: 'exponential', delay: 1500 }, removeOnComplete: true, removeOnFail: true
       });
     } catch {
@@ -84,6 +87,7 @@ export class Infrastructure implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     await this.worker?.close();
+    this.unwatch();
     await this.queue.close();
     this.redis.disconnect();
     this.transport.close();
