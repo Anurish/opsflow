@@ -32,6 +32,7 @@ jobs:
           echo "POSTGRES_PASSWORD=$db_password" > .env
           echo "SIMULATOR_WEBHOOK_SECRET=$simulator_secret" >> .env
           echo "DEMO_PASSWORD=$demo_password" >> "$GITHUB_ENV"
+          echo "SIMULATOR_WEBHOOK_SECRET=$simulator_secret" >> "$GITHUB_ENV"
       - name: Build production images and start services
         run: docker compose up -d --build --wait --wait-timeout 150
       - run: docker compose exec -T -e DEMO_PASSWORD api npm run seed
