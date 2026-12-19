@@ -39,7 +39,9 @@ jobs:
       - name: Verify authentication rate limits
         run: node tests/rate-limit.mjs
       - name: Reset synthetic authentication counters
-        run: docker compose exec -T redis redis-cli EVAL 'local keys=redis.call("keys", "opsflow:limit:auth:*"); if #keys > 0 then return redis.call("del", unpack(keys)) end return 0' 0
+        run: |
+          docker compose exec -T redis redis-cli EVAL \
+            'local keys=redis.call("keys", "opsflow:limit:auth:*"); if #keys > 0 then return redis.call("del", unpack(keys)) end return 0' 0
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - name: Run browser acceptance workflows
