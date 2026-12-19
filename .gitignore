@@ -1,13 +1,19 @@
+# Node
 node_modules/
-.next/
-dist/
-*.tsbuildinfo
+
+# Environment and local credentials
 .env
 .env.*
 !.env.example
+
+# Build output and browser artifacts
+**/.next/
+**/dist/
 playwright-report/
 test-results/
-coverage/
-*.log
 .npm-cache/
-next-env.d.ts
+
+# Local editor and operating system files
+.vscode/
+.DS_Store
+

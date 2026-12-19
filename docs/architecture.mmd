@@ -1,0 +1,10 @@
+flowchart LR
+  Browser -->|HTTPS, HTTP-only cookie, same-origin Socket.IO| Web[Next.js web]
+  Web -->|REST and Socket.IO proxy| API[NestJS modular API]
+  API --> DB[(PostgreSQL)]
+  API --> Redis[(Redis and BullMQ)]
+  Queue[BullMQ workers] --> DB
+  Queue --> Mail[Mailpit or configured SMTP]
+  API --> Sim[Local simulated payment adapter]
+  API -. optional metrics .-> Prom[Prometheus]
+  Grafana -. optional dashboards .-> Prom

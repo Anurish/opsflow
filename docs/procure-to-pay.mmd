@@ -1,0 +1,15 @@
+flowchart LR
+  Supplier --> Catalog[Supplier and catalogue]
+  Catalog --> Budget[Department budget]
+  Budget --> Request[Purchase requisition]
+  Request --> Approval[Manager and finance approval]
+  Approval --> PO[Purchase order]
+  PO --> Receipt[Goods receipt or service acceptance]
+  Receipt --> Stock[Inventory movement]
+  Receipt --> Invoice[Supplier invoice]
+  PO --> Invoice
+  Invoice --> Match[Three-way match]
+  Match --> AP[Approved accounts payable]
+  AP --> Sim[Simulated payment]
+  Sim --> Reconcile[Payment reconciliation]
+  Reconcile --> Analytics[Reports and audit history]
