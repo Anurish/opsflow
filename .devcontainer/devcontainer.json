@@ -11,6 +11,6 @@
     "8025": { "label": "Mailpit (private)", "visibility": "private" }
   },
   "initializeCommand": "bash .devcontainer/initialize-codespaces.sh",
-  "postCreateCommand": "npm ci && npm run generate",
+  "postCreateCommand": "npm ci && npm run generate && npm run seed",
   "remoteUser": "node"
 }
