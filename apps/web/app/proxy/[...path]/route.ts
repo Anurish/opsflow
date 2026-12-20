@@ -8,8 +8,7 @@ async function forward(request: NextRequest, context: Context) {
   if (!apiOrigin) return Response.json({ message: 'The application is not configured.' }, { status: 503 });
   // Codespaces terminates HTTPS before this server and may give Next an internal origin.
   // Compare the browser's Origin with the configured public origin instead.
-  if (mutationMethods.has(request.method) &&
-      (request.headers.get('origin') !== apiOrigin || request.headers.get('x-opsflow-request') !== '1')) {
+  if (mutationMethods.has(request.method) && request.headers.get('origin') !== apiOrigin) {
     return Response.json({ message: 'This request did not originate from OpsFlow.' }, { status: 403 });
   }
 
@@ -17,7 +16,10 @@ async function forward(request: NextRequest, context: Context) {
   const base = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
   const target = new URL('/api/' + path.map(encodeURIComponent).join('/') + request.nextUrl.search, base);
   const headers = new Headers(request.headers);
-  headers.set('origin', apiOrigin);
+  if (mutationMethods.has(request.method)) {
+    headers.set('origin', apiOrigin);
+    headers.set('x-opsflow-request', '1');
+  }
   headers.delete('host');
   headers.delete('content-length');
   headers.delete('connection');
