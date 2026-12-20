@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -eu
 umask 077
+# Keep credentials paired with existing persistent volumes across rebuilds.
+if [ -f .env ]; then
+  chmod 600 .env
+  exit 0
+fi
 : "${CODESPACE_NAME:?Run this setup from GitHub Codespaces}"
 : "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:=app.github.dev}"
 cat > .env <<EOF
