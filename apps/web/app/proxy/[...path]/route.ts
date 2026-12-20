@@ -1,31 +1,19 @@
 import { NextRequest } from 'next/server';
+import { isTrustedMutationOrigin, sanitizedCsrfDiagnostics } from '../csrf-origin';
 
 type Context = { params: Promise<{ path: string[] }> };
 const mutationMethods = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-function isTrustedMutationOrigin(request: NextRequest, expectedOrigin: string) {
-  const origin = request.headers.get('origin');
-  if (origin) return origin === expectedOrigin;
-
-  // Codespaces can remove Origin at its HTTPS edge. Accept that case only when
-  // its forwarded public origin is exact and the browser reports same-origin.
-  if (request.headers.get('sec-fetch-site') !== 'same-origin') return false;
-  const forwardedHost = request.headers.get('x-forwarded-host');
-  const forwardedProto = request.headers.get('x-forwarded-proto');
-  if (!forwardedHost || !/^[A-Za-z0-9.-]+(?::\d{1,5})?$/.test(forwardedHost) || forwardedProto !== 'https') return false;
-
-  try {
-    return new URL(`${forwardedProto}://${forwardedHost}`).origin === expectedOrigin;
-  } catch {
-    return false;
-  }
-}
-
 async function forward(request: NextRequest, context: Context) {
   const apiOrigin = process.env.APP_ORIGIN;
   if (!apiOrigin) return Response.json({ message: 'The application is not configured.' }, { status: 503 });
-  if (mutationMethods.has(request.method) && !isTrustedMutationOrigin(request, apiOrigin)) {
-    return Response.json({ message: 'This request did not originate from OpsFlow.' }, { status: 403 });
+  if (mutationMethods.has(request.method)) {
+    const compatibilityEnabled = process.env.CODESPACES_ORIGIN_COMPAT_ENABLED === 'true';
+    const accepted = isTrustedMutationOrigin(request.headers, apiOrigin, compatibilityEnabled);
+    if (compatibilityEnabled && request.nextUrl.pathname === '/proxy/auth/login' && request.headers.get('origin') === 'http://localhost:3000') {
+      console.info(JSON.stringify({ event: 'csrf.codespaces_origin_compat', ...sanitizedCsrfDiagnostics(request.headers, apiOrigin, accepted) }));
+    }
+    if (!accepted) return Response.json({ message: 'This request did not originate from OpsFlow.' }, { status: 403 });
   }
 
   const { path } = await context.params;

@@ -7,5 +7,6 @@ services:
   web:
     environment:
       APP_ORIGIN: ${APP_ORIGIN}
+      CODESPACES_ORIGIN_COMPAT_ENABLED: "true"
       DATABASE_URL: postgresql://opsflow:${POSTGRES_PASSWORD}@db:5432/opsflow
       DEMO_PASSWORD: ${DEMO_PASSWORD}

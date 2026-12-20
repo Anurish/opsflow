@@ -95,6 +95,30 @@ export function configure(app: INestApplication) {
   app.use(async (req: Request, res: Response, next: NextFunction) => {
     const mutation = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (mutation && !(req.method === 'POST' && req.path === simulatorPath) && (req.get('Origin') !== config.APP_ORIGIN || req.get('X-OpsFlow-Request') !== '1')) {
+      if (req.method === 'POST' && req.path === '/api/auth/login') {
+        const safeOrigin = (value: string | undefined) => {
+          if (!value) return null;
+          try {
+            const url = new URL(value);
+            return url.username || url.password ? 'invalid' : url.origin;
+          } catch { return 'invalid'; }
+        };
+        const safeHost = (value: string | undefined) => {
+          if (!value || value.includes(',')) return value ? 'invalid' : null;
+          try {
+            const url = new URL(`https://${value}`);
+            return url.username || url.password || url.pathname !== '/' ? 'invalid' : url.host;
+          } catch { return 'invalid'; }
+        };
+        log.warn(JSON.stringify({
+          event: 'csrf.login_rejected', origin: safeOrigin(req.get('Origin')), host: safeHost(req.get('Host')),
+          forwardedHost: safeHost(req.get('X-Forwarded-Host')),
+          forwardedProto: ['http', 'https'].includes(req.get('X-Forwarded-Proto') ?? '') ? req.get('X-Forwarded-Proto') : req.get('X-Forwarded-Proto') ? 'invalid' : null,
+          secFetchSite: ['same-origin', 'same-site', 'cross-site', 'none'].includes(req.get('Sec-Fetch-Site') ?? '') ? req.get('Sec-Fetch-Site') : req.get('Sec-Fetch-Site') ? 'other' : null,
+          refererOrigin: safeOrigin(req.get('Referer')), configuredOrigin: safeOrigin(config.APP_ORIGIN),
+          requestMarkerPresent: req.get('X-OpsFlow-Request') === '1'
+        }));
+      }
       res.status(403).json({ message: 'This request did not originate from OpsFlow.' });
       return;
     }
