@@ -6,9 +6,10 @@ const mutationMethods = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 async function forward(request: NextRequest, context: Context) {
   const apiOrigin = process.env.APP_ORIGIN;
   if (!apiOrigin) return Response.json({ message: 'The application is not configured.' }, { status: 503 });
-  const browserOrigin = request.nextUrl.origin;
+  // Codespaces terminates HTTPS before this server and may give Next an internal origin.
+  // Compare the browser's Origin with the configured public origin instead.
   if (mutationMethods.has(request.method) &&
-      (request.headers.get('origin') !== browserOrigin || request.headers.get('x-opsflow-request') !== '1')) {
+      (request.headers.get('origin') !== apiOrigin || request.headers.get('x-opsflow-request') !== '1')) {
     return Response.json({ message: 'This request did not originate from OpsFlow.' }, { status: 403 });
   }
 

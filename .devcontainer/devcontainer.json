@@ -4,6 +4,10 @@
   "service": "web",
   "overrideCommand": false,
   "workspaceFolder": "/workspaces/opsflow",
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/sshd:1": {}
+  },
   "forwardPorts": [3000, 4000, 8025],
   "portsAttributes": {
     "3000": { "label": "OpsFlow", "onAutoForward": "openBrowser", "visibility": "public" },
