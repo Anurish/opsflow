@@ -12,8 +12,10 @@ const browserHeaders = () => new Headers({
 });
 
 describe('Codespaces rewritten-Origin CSRF compatibility', () => {
-  test('accepts the exact localhost rewrite only with the public browser origin proof', () => {
-    expect(isTrustedMutationOrigin(browserHeaders(), publicOrigin, true)).toBe(true);
+  test('accepts the observed localhost:3000 Origin and Host rewrite with the exact public forwarded host', () => {
+    const headers = browserHeaders();
+    headers.set('host', 'localhost:3000');
+    expect(isTrustedMutationOrigin(headers, publicOrigin, true)).toBe(true);
   });
 
   test('keeps the ordinary exact configured Origin path working when compatibility is disabled', () => {
@@ -26,6 +28,15 @@ describe('Codespaces rewritten-Origin CSRF compatibility', () => {
     ['compatibility disabled', () => {}, false],
     ['different localhost origin', headers => headers.set('origin', 'http://localhost:4000'), true],
     ['wrong public Host', headers => headers.set('host', 'attacker.example'), true],
+    ['localhost Host without a public forwarded host', headers => {
+      headers.set('host', 'localhost:3000');
+      headers.delete('x-forwarded-host');
+    }, true],
+    ['localhost Host with a mismatched public forwarded host', headers => {
+      headers.set('host', 'localhost:3000');
+      headers.set('x-forwarded-host', 'attacker.example');
+    }, true],
+    ['localhost Host on another port', headers => headers.set('host', 'localhost:3001'), true],
     ['wrong forwarded host', headers => headers.set('x-forwarded-host', 'attacker.example'), true],
     ['ambiguous forwarded host', headers => headers.set('x-forwarded-host', `${new URL(publicOrigin).host},attacker.example`), true],
     ['non-HTTPS forwarded protocol', headers => headers.set('x-forwarded-proto', 'http'), true],

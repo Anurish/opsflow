@@ -39,8 +39,10 @@ export function isTrustedMutationOrigin(headers: Headers, expectedOrigin: string
 
   const host = parsedHost(headers.get('host'));
   const forwardedHost = headers.get('x-forwarded-host');
-  const publicHostMatches = host === expectedHost &&
-    (forwardedHost === null || parsedHost(forwardedHost) === expectedHost);
+  const forwardedHostMatches = forwardedHost !== null && parsedHost(forwardedHost) === expectedHost;
+  const hostMatches = host === expectedHost || (host === 'localhost:3000' && forwardedHostMatches);
+  const forwardedHostIsConsistent = forwardedHost === null || forwardedHostMatches;
+  const publicHostMatches = hostMatches && forwardedHostIsConsistent;
   const refererMatches = parsedOrigin(headers.get('referer')) === expectedOrigin;
   return publicHostMatches && headers.get('x-forwarded-proto') === 'https' &&
     refererMatches && headers.get('sec-fetch-site') === 'same-origin' &&
